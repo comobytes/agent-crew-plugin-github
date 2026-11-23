@@ -1,0 +1,11 @@
+{
+  "name": "agent-crew-plugin-github",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Agent Crew plugin: read-only GitHub issues and pull requests.",
+  "scripts": {
+    "test": "\"${AGENT_CREW_DIR:-$HOME/Desktop/agent-crew}/node_modules/.bin/tsx\" --tsconfig tsconfig.test.json --test \"src/**/*.test.ts\"",
+    "typecheck": "\"${AGENT_CREW_DIR:-$HOME/Desktop/agent-crew}/node_modules/.bin/tsc\" --noEmit -p tsconfig.json"
+  }
+}

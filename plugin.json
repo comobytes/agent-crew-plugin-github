@@ -1,0 +1,16 @@
+{
+  "id": "github",
+  "name": "GitHub",
+  "version": "1.0.0",
+  "description": "Browse open GitHub issues and pull requests, start a task from one, and let agents read issues, PRs and PR diffs. Read-only: it never comments, labels, reviews or merges.",
+  "server": "server.mjs",
+  "web": "web.js",
+  "tab": { "title": "GitHub", "icon": "code" },
+  "readOnly": true,
+  "setup": "Create a token at GitHub → Settings → Developer settings → Personal access tokens. A fine-grained token with read access to Issues, Pull requests, Contents and Checks is enough (Metadata is added automatically). Fine-grained tokens cover one owner; for repositories of several owners use a classic token with the repo scope.",
+  "settings": [
+    { "key": "baseUrl", "label": "GitHub API base URL", "type": "string", "default": "https://api.github.com", "description": "GitHub Enterprise Server: https://HOSTNAME/api/v3. Enterprise Cloud with data residency: https://api.SUBDOMAIN.ghe.com." },
+    { "key": "token", "label": "GitHub token", "type": "secret", "description": "Read-only token, see the setup notes. Stored on this machine and never sent to the browser." },
+    { "key": "repos", "label": "Repositories", "type": "string", "description": "Comma-separated owner/repo list shown in the tab, e.g. acme/web, acme/api." }
+  ]
+}

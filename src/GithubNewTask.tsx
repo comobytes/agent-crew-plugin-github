@@ -1,0 +1,69 @@
+import { useEffect, useState } from 'react';
+import { AutoComplete, Button, Flex, Tag, Typography } from 'antd';
+import type { NewTaskDraft, NewTaskProps } from '@agent-crew/plugin-sdk/web';
+import { toDraftFromItem } from './github.mappers';
+import type { GhItemResult, GhListResult, GhMatchResult, GhStatus } from './github.types';
+
+/** The host fills the repository from `repoPath` once its New Task draft accepts it; older hosts ignore the extra field. */
+type DraftWithRepo = NewTaskDraft & { repoPath?: string };
+
+/** Start a task from a GitHub issue or PR: pick one from the list, or paste owner/repo#123 or its link. */
+export const GithubNewTask = ({ ctx, open, linked, onPick, onClear }: NewTaskProps) => {
+  const [status, setStatus] = useState<GhStatus | null>(null);
+  const [list, setList] = useState<GhListResult['items']>([]);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setError(null);
+    ctx.api<GhStatus>('/status').then(async (s) => {
+      setStatus(s);
+      if (s.configured && s.repos.length) {
+        const r = await ctx.api<GhListResult>('/items').catch((e: Error) => { setError(e.message); return null; });
+        setList(r?.items ?? []);
+      }
+    }).catch((e: Error) => setStatus({ configured: false, error: e.message, repos: [] }));
+  }, [open, ctx]);
+
+  const load = async (value: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { item } = await ctx.api<GhItemResult>(`/item?ref=${encodeURIComponent(value)}`);
+      const match = await ctx.api<GhMatchResult>(`/match?repo=${encodeURIComponent(item.repo)}`).catch(() => ({ matches: 0 }) as GhMatchResult);
+      const draft: DraftWithRepo = { ...toDraftFromItem(item), ...(match.repoPath ? { repoPath: match.repoPath } : {}) };
+      onPick(draft);
+      setNote(match.repoPath ? `Using local repository ${match.repoPath}` : match.matches > 1 ? `Several local repositories match ${item.repo}. Choose the repository below.` : `No local match for ${item.repo}. Choose the repository below.`);
+      setText('');
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+
+  if (!status) return null;
+  if (!status.configured) return <Typography.Paragraph type="secondary">GitHub: {status.error ?? 'not set up'}</Typography.Paragraph>;
+  if (linked) return (
+    <Flex vertical style={{ marginBottom: 12 }}>
+      <Flex gap={8} align="center">
+        <Typography.Text type="secondary">Linked to GitHub</Typography.Text>
+        <Tag closable onClose={() => { setNote(null); onClear(); }}>{linked}</Tag>
+      </Flex>
+      {note && <Typography.Text type="secondary">{note}</Typography.Text>}
+    </Flex>
+  );
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <Flex gap={8}>
+        <AutoComplete
+          style={{ flex: 1 }} value={text} onChange={setText} onSelect={(v: string) => void load(v)} disabled={busy} popupMatchSelectWidth
+          options={list.map((i) => ({ value: i.ref, label: `${i.ref} · ${i.title} (${i.type === 'pr' ? 'PR' : 'issue'})` }))}
+          placeholder="Start from a GitHub issue or PR: pick one or paste owner/repo#123 / its link"
+          filterOption={(input, o) => String(o?.label ?? '').toLowerCase().includes(input.toLowerCase())}
+        />
+        <Button loading={busy} disabled={!text.trim()} onClick={() => void load(text.trim())}>Load</Button>
+      </Flex>
+      {error && <Typography.Text type="secondary">{error}</Typography.Text>}
+    </div>
+  );
+};

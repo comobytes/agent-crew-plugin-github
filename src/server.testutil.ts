@@ -1,0 +1,44 @@
+import type { PluginAgentTool, PluginContext, PluginDefinition, PluginHandler } from '@agent-crew/plugin-sdk';
+
+type Settings = Record<string, string | number | boolean | undefined>;
+
+/** Runs a plugin's `setup` against a recording context and exposes its routes and agent tools. */
+export function setupPlugin(def: PluginDefinition, settings: Settings = {}, runPaths: string[] = []) {
+  const routes: Record<string, PluginHandler> = {};
+  const tools: Record<string, PluginAgentTool> = {};
+  const router = {
+    get: (p: string, h: PluginHandler) => { routes[`GET ${p}`] = h; return router; },
+    post: (p: string, h: PluginHandler) => { routes[`POST ${p}`] = h; return router; },
+    put: (p: string, h: PluginHandler) => { routes[`PUT ${p}`] = h; return router; },
+    delete: (p: string, h: PluginHandler) => { routes[`DELETE ${p}`] = h; return router; },
+  };
+  const ctx = {
+    id: 'github', router, settings: { get: () => settings }, emit: () => {},
+    log: { info: () => {}, warn: () => {}, error: () => {} },
+    runs: { list: () => runPaths.map((repoPath) => ({ repoPath })) },
+    agentTools: { add: (...ts: PluginAgentTool[]) => { for (const t of ts) tools[t.name] = t; } },
+  } as unknown as PluginContext;
+  def.setup(ctx);
+  const call = (route: string, query = '') => routes[route]({ params: {}, query: new URLSearchParams(query), body: {} });
+  return { routes, tools, call };
+}
+
+export type Reply = { status?: number; body?: unknown; text?: string; headers?: Record<string, string> };
+export type Call = { method: string; path: string; url: URL; headers: Record<string, string> };
+
+/**
+ * Replaces `fetch` with a GitHub stand-in. `route` gets the path (below the base URL) and the full URL;
+ * a path it does not answer is a 404. Returns what was requested.
+ */
+export function stubGithub(route: (path: string, url: URL) => Reply | undefined, base = '/'): Call[] {
+  const calls: Call[] = [];
+  globalThis.fetch = (async (input: URL | string, init: RequestInit = {}) => {
+    const url = new URL(String(input));
+    const path = url.pathname.startsWith(base) && base !== '/' ? url.pathname.slice(base.length) : url.pathname;
+    calls.push({ method: String(init.method ?? 'GET'), path, url, headers: init.headers as Record<string, string> });
+    const r = route(path, url) ?? { status: 404, body: { message: 'Not Found' } };
+    const headers = new Headers(r.headers);
+    return new Response(r.text ?? JSON.stringify(r.body ?? {}), { status: r.status ?? 200, headers });
+  }) as typeof fetch;
+  return calls;
+}
