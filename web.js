@@ -1,13 +1,13 @@
 // plugin-sdk/web.ts
 var defineWebPlugin = (definition) => definition;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/GithubNewTask.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubNewTask.tsx
 const __shared_react_0 = globalThis.__AGENT_CREW__.shared["react"];
 const { useEffect, useState } = __shared_react_0;
 const __shared_antd_1 = globalThis.__AGENT_CREW__.shared["antd"];
 const { AutoComplete, Button, Flex, Tag, Typography } = __shared_antd_1;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/github.mappers.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.mappers.ts
 var kind = (i) => i.type === "pr" ? "pull request" : "issue";
 var toDraftFromItem = (item) => ({
   title: `${item.repo}#${item.number}: ${item.title}`,
@@ -21,7 +21,7 @@ var toDraftFromItem = (item) => ({
   link: { label: item.ref, url: item.url || void 0 }
 });
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/GithubNewTask.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubNewTask.tsx
 const __shared_react_jsx_runtime_2 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx, jsxs } = __shared_react_jsx_runtime_2;
 var GithubNewTask = ({ ctx, open, linked, onPick, onClear }) => {
@@ -98,7 +98,7 @@ var GithubNewTask = ({ ctx, open, linked, onPick, onClear }) => {
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/GithubTab.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubTab.tsx
 const __shared_react_3 = globalThis.__AGENT_CREW__.shared["react"];
 const { useCallback, useEffect: useEffect4, useMemo, useRef: useRef2, useState: useState4 } = __shared_react_3;
 const __shared_antd_4 = globalThis.__AGENT_CREW__.shared["antd"];
@@ -106,7 +106,7 @@ const { Alert: Alert4, Drawer } = __shared_antd_4;
 const __shared_styled_components_5 = globalThis.__AGENT_CREW__.shared["styled-components"];
 const styled9 = __shared_styled_components_5.default ?? __shared_styled_components_5;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/GithubDetail.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubDetail.tsx
 const __shared_react_6 = globalThis.__AGENT_CREW__.shared["react"];
 const { useEffect: useEffect2, useState: useState2 } = __shared_react_6;
 const __shared_antd_7 = globalThis.__AGENT_CREW__.shared["antd"];
@@ -114,11 +114,11 @@ const { Alert, Button: Button2, Collapse, Spin, Tabs } = __shared_antd_7;
 const __shared_styled_components_8 = globalThis.__AGENT_CREW__.shared["styled-components"];
 const styled2 = __shared_styled_components_8.default ?? __shared_styled_components_8;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/GithubBits.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubBits.tsx
 const __shared_styled_components_9 = globalThis.__AGENT_CREW__.shared["styled-components"];
 const styled = __shared_styled_components_9.default ?? __shared_styled_components_9;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/github.theme.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.theme.ts
 var BRAND = {
   bg: "var(--ac-bg)",
   panel: "var(--ac-panel)",
@@ -147,7 +147,7 @@ var BRAND = {
   mono: '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/github.view.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.view.ts
 var isSummary = (p) => !!p && !("error" in p);
 var passesQuick = (i, q, login, pr) => {
   const me = login.toLowerCase();
@@ -193,7 +193,7 @@ var toDuration = (start, end) => {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/GithubBits.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubBits.tsx
 const __shared_react_jsx_runtime_10 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { Fragment, jsx: jsx2, jsxs: jsxs2 } = __shared_react_jsx_runtime_10;
 var Chip = styled.span`
@@ -311,7 +311,7 @@ var FromTaskChip = ({ task, onOpen }) => {
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/GithubDetail.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubDetail.tsx
 const __shared_react_jsx_runtime_11 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { Fragment: Fragment2, jsx: jsx3, jsxs: jsxs3 } = __shared_react_jsx_runtime_11;
 var Panel = styled2.div`
@@ -559,7 +559,7 @@ var GithubDetail = ({ ctx, itemRef, pr, task, noTasks, onStart, onOpenTask }) =>
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/GithubHeader.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubHeader.tsx
 const __shared_antd_12 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Button: Button3 } = __shared_antd_12;
 const __shared_styled_components_13 = globalThis.__AGENT_CREW__.shared["styled-components"];
@@ -651,11 +651,11 @@ var GithubHeader = ({ status, rate, syncedAt, repos, prs, issues, loading, onRef
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/GithubRow.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubRow.tsx
 const __shared_styled_components_15 = globalThis.__AGENT_CREW__.shared["styled-components"];
 const styled5 = __shared_styled_components_15.default ?? __shared_styled_components_15;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/TaskButton.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/TaskButton.tsx
 const __shared_antd_16 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Button: Button4, Dropdown } = __shared_antd_16;
 const __shared_styled_components_17 = globalThis.__AGENT_CREW__.shared["styled-components"];
@@ -739,7 +739,7 @@ var TaskButton = ({ item, pr, running, disabled, onStart, onOpenTask }) => {
   ) });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/GithubRow.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubRow.tsx
 const __shared_react_jsx_runtime_19 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx: jsx6, jsxs: jsxs6 } = __shared_react_jsx_runtime_19;
 var Row = styled5.div`
@@ -890,7 +890,7 @@ var GithubRow = ({ item, pr, task, selected, noTasks, onSelect, onStart, onOpenT
   );
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/GithubToolbar.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubToolbar.tsx
 const __shared_react_20 = globalThis.__AGENT_CREW__.shared["react"];
 const { forwardRef } = __shared_react_20;
 const __shared_antd_21 = globalThis.__AGENT_CREW__.shared["antd"];
@@ -984,7 +984,7 @@ var GithubToolbar = forwardRef(({ allRepos, repos, type, counts, quick, search, 
 });
 GithubToolbar.displayName = "GithubToolbar";
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/GithubStates.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubStates.tsx
 const __shared_antd_24 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Alert: Alert2, Button: Button5, Skeleton } = __shared_antd_24;
 const __shared_styled_components_25 = globalThis.__AGENT_CREW__.shared["styled-components"];
@@ -1095,7 +1095,7 @@ var Failure = ({ message, onRetry, kept }) => {
   );
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/TaskConfirm.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/TaskConfirm.tsx
 const __shared_react_27 = globalThis.__AGENT_CREW__.shared["react"];
 const { useEffect: useEffect3, useRef, useState: useState3 } = __shared_react_27;
 const __shared_antd_28 = globalThis.__AGENT_CREW__.shared["antd"];
@@ -1227,7 +1227,7 @@ var TaskConfirm = ({ item, kind: kind2, branch, hostBranches, onCancel, onStart 
   );
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/GithubTab.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubTab.tsx
 const __shared_react_jsx_runtime_31 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx: jsx10, jsxs: jsxs10 } = __shared_react_jsx_runtime_31;
 var PR_BATCH = 10;
@@ -1572,7 +1572,7 @@ var GithubTab = ({ ctx: baseCtx }) => {
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-5a93c2/src/web.tsx
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/web.tsx
 var web_default = defineWebPlugin({ Tab: GithubTab, NewTask: GithubNewTask });
 export {
   web_default as default

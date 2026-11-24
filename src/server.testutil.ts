@@ -5,7 +5,7 @@ type Settings = Record<string, string | number | boolean | undefined>;
 /** Runs a plugin's `setup` against a recording context and exposes its routes and agent tools. */
 export type RunStub = { id?: string; title?: string; status?: string; repoPath?: string; branch?: string; prUrl?: string; links?: { label: string; url?: string }[] };
 
-export function setupPlugin(def: PluginDefinition, settings: Settings = {}, runs: (string | RunStub)[] = []) {
+export function setupPlugin(def: PluginDefinition, settings: Settings = {}, runs: (string | RunStub)[] = [], method?: 'key' | 'cli' | 'mcp') {
   const routes: Record<string, PluginHandler> = {};
   const tools: Record<string, PluginAgentTool> = {};
   const router = {
@@ -15,7 +15,7 @@ export function setupPlugin(def: PluginDefinition, settings: Settings = {}, runs
     delete: (p: string, h: PluginHandler) => { routes[`DELETE ${p}`] = h; return router; },
   };
   const ctx = {
-    id: 'github', router, settings: { get: () => settings }, emit: () => {},
+    id: 'github', router, auth: { method: () => method, config: () => undefined }, settings: { get: () => settings }, emit: () => {},
     log: { info: () => {}, warn: () => {}, error: () => {} },
     runs: { list: () => runs.map((r, i) => ({ id: `run${i}`, title: `Run ${i}`, status: 'done', links: [], ...(typeof r === 'string' ? { repoPath: r } : r) })) },
     agentTools: { add: (...ts: PluginAgentTool[]) => { for (const t of ts) tools[t.name] = t; } },

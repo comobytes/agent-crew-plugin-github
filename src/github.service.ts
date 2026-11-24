@@ -12,6 +12,10 @@ import type {
 } from './github.types.js';
 
 const NO_TOKEN = 'Set your GitHub token in Settings → Plugins → GitHub, or log in with the GitHub CLI: gh auth login.';
+const NO_KEY = 'Set your GitHub token in Settings → Plugins → GitHub, or switch the plugin to the GitHub CLI login.';
+const NO_CLI = 'The GitHub CLI is not signed in for this host. Run gh auth login, or switch the plugin to a token.';
+/** The sign-in method the user picked (`ctx.auth.method()`); undefined when the host does not declare one. */
+export type AuthMethod = () => 'key' | 'cli' | 'mcp' | undefined;
 const PAGE_SIZE = 30;
 const MAX_LIST_PAGE = 30;
 const MAX_COMMENT_PAGES = 5;
@@ -26,6 +30,7 @@ const MAX_PR_BATCH = 40;
 const ACCOUNT_TTL_MS = 10 * 60_000;
 
 type Settings = Record<string, string | number | boolean | undefined>;
+export type AuthCheck = { state: 'ok' | 'warn' | 'error' | 'off'; title: string; detail?: string; host?: string; reason?: 'ok' | 'not-installed' | 'not-signed-in' | 'not-set' | 'rejected' | 'not-configured' | 'error' };
 export type ListOptions = { repo?: string; type?: GhFilterType; q?: string; page?: number };
 
 /** Runs `fn` over `items` with at most `limit` in flight; results keep the input order. */
@@ -39,11 +44,13 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 
 /**
  * Reads GitHub issues and pull requests. `getSettings` is read on every call, so a saved change applies at once.
- * A token in the settings wins; without one the token of the `gh` CLI login is used.
+ * The method the user picked decides where the token comes from: `key` the token setting, `cli` the `gh` login.
+ * Without a picked method (older host) a token in the settings wins and the `gh` login is the fallback.
  */
 export function createGithubService(
   rawRepo: GithubRepository, getSettings: () => Settings, now: () => number = Date.now,
   cliToken: CliToken = async () => undefined,
+  getMethod: AuthMethod = () => undefined,
 ) {
   const ciCache = new Map<string, { at: number; value: GhChecksResult }>();
   const prCache = new Map<string, { at: number; value: Omit<GhPrSummary, 'task'> }>();
@@ -61,10 +68,19 @@ export function createGithubService(
     text: (c, path, query, accept) => rawRepo.text(c, path, query, accept),
   };
 
+  const NO_TOKEN_OF = { key: NO_KEY, cli: NO_CLI, mcp: NO_TOKEN, none: NO_TOKEN };
+  const tokenFor = async (baseUrl: string): Promise<string | undefined> => {
+    const method = getMethod();
+    const setting = String(getSettings().token ?? '').trim() || undefined;
+    if (method === 'key') return setting;
+    if (method === 'cli') return cliToken(toWebHostFromBase(baseUrl));
+    return setting ?? (await cliToken(toWebHostFromBase(baseUrl)));
+  };
+
   const conn = async (): Promise<GithubConn> => {
     const baseUrl = toBaseUrlFromInput(getSettings().baseUrl);
-    const token = String(getSettings().token ?? '').trim() || (await cliToken(toWebHostFromBase(baseUrl)));
-    if (!token) throw new Error(NO_TOKEN);
+    const token = await tokenFor(baseUrl);
+    if (!token) throw new Error(NO_TOKEN_OF[getMethod() ?? 'none']);
     return { baseUrl, token };
   };
   const configuredRepos = () => toReposFromSetting(getSettings().repos);
@@ -256,6 +272,24 @@ export function createGithubService(
       const r = refOf(input);
       const text = await repo.text(c, `${base(r)}/pulls/${r.number}`, {}, 'application/vnd.github.diff');
       return text.length > MAX_DIFF ? `${text.slice(0, MAX_DIFF)}\n… (diff truncated at ${MAX_DIFF} characters)` : text;
+    },
+
+    /** A real test of the picked method: one authenticated call to the API. Never throws. */
+    async checkAuth(method: 'key' | 'cli'): Promise<AuthCheck> {
+      let baseUrl: string;
+      try { baseUrl = toBaseUrlFromInput(getSettings().baseUrl); } catch (e) { return { state: 'error', title: (e as Error).message, reason: 'not-configured' }; }
+      const host = toWebHostFromBase(baseUrl);
+      const token = method === 'key' ? String(getSettings().token ?? '').trim() || undefined : await cliToken(host);
+      if (!token) {
+        return method === 'key'
+          ? { state: 'off', title: 'No token set', detail: NO_KEY, host, reason: 'not-set' }
+          : { state: 'warn', title: 'GitHub CLI not signed in', detail: NO_CLI, host, reason: 'not-signed-in' };
+      }
+      try { await repo.json({ baseUrl, token }, '/rate_limit'); } catch (e) {
+        const message = (e as Error).message;
+        return { state: 'error', title: /rejected the token/.test(message) ? 'GitHub rejected the credentials' : 'GitHub could not be reached', detail: message, host, reason: /rejected the token/.test(message) ? 'rejected' : 'error' };
+      }
+      return { state: 'ok', title: method === 'key' ? 'Token accepted' : 'Signed in with the GitHub CLI', host, reason: 'ok' };
     },
 
     webHost: () => toWebHostFromBase(toBaseUrlFromInput(getSettings().baseUrl)),
