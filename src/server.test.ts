@@ -3,7 +3,7 @@ import { afterEach, test } from 'node:test';
 import type { GhChecksResult, GhFilesResult, GhItemResult, GhListResult, GhStatus } from './github.types.js';
 import { setupPlugin, stubGithub, type Call } from './server.testutil.js';
 
-const plugin = (await import('./server.js')).default;
+const plugin = (await import('./server.js')).createPlugin(async () => undefined);
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -237,4 +237,17 @@ test('validateSettings checks the URL and repositories, accepts a good token, re
   await plugin.validateSettings?.({ token: '  ', repos: '' });
   await plugin.validateSettings?.({});
   assert.equal(none.length, 0);
+});
+
+test('without a token setting it uses the gh CLI login for the host, and a settings token wins', async () => {
+  const asked: string[] = [];
+  const viaCli = (await import('./server.js')).createPlugin(async (host) => { asked.push(host); return 'gho_fromcli'; });
+  const calls = stubGithub((path) => (path === '/repos/acme/web/issues' ? { body: [issue(1)] } : undefined));
+  assert.equal(((await setupPlugin(viaCli, { repos: 'acme/web' }).call('GET /status')) as GhStatus).configured, true);
+  await setupPlugin(viaCli, { repos: 'acme/web' }).call('GET /items');
+  assert.equal(find(calls, '/repos/acme/web/issues')[0].headers.Authorization, 'Bearer gho_fromcli');
+  assert.equal(asked[0], 'github.com');
+  const withToken = stubGithub((path) => (path === '/repos/acme/web/issues' ? { body: [issue(1)] } : undefined));
+  await setupPlugin(viaCli, { token: TOKEN, repos: 'acme/web' }).call('GET /items');
+  assert.equal(find(withToken, '/repos/acme/web/issues')[0].headers.Authorization, `Bearer ${TOKEN}`);
 });

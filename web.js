@@ -1,13 +1,13 @@
 // plugin-sdk/web.ts
 var defineWebPlugin = (definition) => definition;
 
-// ../../.agent-crew/worktrees/agent-crew-plugins-20261123-3133f1/github/src/GithubNewTask.tsx
+// ../agent-crew-plugins/agent-crew-plugin-github/src/GithubNewTask.tsx
 const __shared_react_0 = globalThis.__AGENT_CREW__.shared["react"];
 const { useEffect, useState } = __shared_react_0;
 const __shared_antd_1 = globalThis.__AGENT_CREW__.shared["antd"];
 const { AutoComplete, Button, Flex, Tag, Typography } = __shared_antd_1;
 
-// ../../.agent-crew/worktrees/agent-crew-plugins-20261123-3133f1/github/src/github.mappers.ts
+// ../agent-crew-plugins/agent-crew-plugin-github/src/github.mappers.ts
 var kind = (i) => i.type === "pr" ? "pull request" : "issue";
 var toDraftFromItem = (item) => ({
   title: `${item.repo}#${item.number}: ${item.title}`,
@@ -15,7 +15,7 @@ var toDraftFromItem = (item) => ({
   link: { label: item.ref, url: item.url || void 0 }
 });
 
-// ../../.agent-crew/worktrees/agent-crew-plugins-20261123-3133f1/github/src/GithubNewTask.tsx
+// ../agent-crew-plugins/agent-crew-plugin-github/src/GithubNewTask.tsx
 const __shared_react_jsx_runtime_2 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx, jsxs } = __shared_react_jsx_runtime_2;
 var GithubNewTask = ({ ctx, open, linked, onPick, onClear }) => {
@@ -92,19 +92,19 @@ var GithubNewTask = ({ ctx, open, linked, onPick, onClear }) => {
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugins-20261123-3133f1/github/src/GithubTab.tsx
+// ../agent-crew-plugins/agent-crew-plugin-github/src/GithubTab.tsx
 const __shared_react_3 = globalThis.__AGENT_CREW__.shared["react"];
 const { useCallback, useEffect: useEffect3, useRef, useState: useState3 } = __shared_react_3;
 const __shared_antd_4 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Alert: Alert2, Button: Button2, Card, Drawer, Flex: Flex3, Input, List, Segmented, Select, Typography: Typography3 } = __shared_antd_4;
 
-// ../../.agent-crew/worktrees/agent-crew-plugins-20261123-3133f1/github/src/GithubDetail.tsx
+// ../agent-crew-plugins/agent-crew-plugin-github/src/GithubDetail.tsx
 const __shared_react_5 = globalThis.__AGENT_CREW__.shared["react"];
 const { useEffect: useEffect2, useState: useState2 } = __shared_react_5;
 const __shared_antd_6 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Alert, Collapse, Flex: Flex2, Spin, Typography: Typography2 } = __shared_antd_6;
 
-// ../../.agent-crew/worktrees/agent-crew-plugins-20261123-3133f1/github/src/GithubBits.tsx
+// ../agent-crew-plugins/agent-crew-plugin-github/src/GithubBits.tsx
 const __shared_antd_7 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Tag: Tag2 } = __shared_antd_7;
 const __shared_react_jsx_runtime_8 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
@@ -132,7 +132,7 @@ var CiTag = ({ ci }) => {
 var LabelTags = ({ item }) => /* @__PURE__ */ jsx2(Fragment, { children: item.labels.map((l) => /* @__PURE__ */ jsx2(Tag2, { style: { marginInlineEnd: 4, borderColor: l.color ? `#${l.color}` : void 0 }, children: l.name }, l.name)) });
 var timeAgo = (iso) => iso ? new Date(iso).toLocaleDateString() : "";
 
-// ../../.agent-crew/worktrees/agent-crew-plugins-20261123-3133f1/github/src/GithubDetail.tsx
+// ../agent-crew-plugins/agent-crew-plugin-github/src/GithubDetail.tsx
 const __shared_react_jsx_runtime_9 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx: jsx3, jsxs: jsxs3 } = __shared_react_jsx_runtime_9;
 var Text = ({ children }) => /* @__PURE__ */ jsx3("pre", { style: { whiteSpace: "pre-wrap", wordBreak: "break-word", margin: 0, fontFamily: "inherit" }, children });
@@ -246,7 +246,7 @@ var GithubDetail = ({ ctx, itemRef }) => {
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugins-20261123-3133f1/github/src/GithubTab.tsx
+// ../agent-crew-plugins/agent-crew-plugin-github/src/GithubTab.tsx
 const __shared_react_jsx_runtime_10 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx: jsx4, jsxs: jsxs4 } = __shared_react_jsx_runtime_10;
 var CI_CONCURRENCY = 4;
@@ -384,7 +384,7 @@ var GithubTab = ({ ctx }) => {
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugins-20261123-3133f1/github/src/web.tsx
+// ../agent-crew-plugins/agent-crew-plugin-github/src/web.tsx
 var web_default = defineWebPlugin({ Tab: GithubTab, NewTask: GithubNewTask });
 export {
   web_default as default

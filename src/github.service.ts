@@ -3,12 +3,13 @@ import {
   fromRawSearchToItems, toBaseUrlFromInput, toCiFromChecks, toRefFromInput, toRepoFromInput, toReposFromSetting, toSearchTextFromInput,
   toStringFromRef, toWebHostFromBase,
 } from './github.mappers.js';
+import type { CliToken } from './github.cli.js';
 import type { GithubConn, GithubRepository } from './github.repository.js';
 import type {
   GhChecksResult, GhFilesResult, GhFilterType, GhItem, GhItemResult, GhListResult, GhRef, GhStatus,
 } from './github.types.js';
 
-const NO_TOKEN = 'Set your GitHub token in Settings → Plugins → GitHub.';
+const NO_TOKEN = 'Set your GitHub token in Settings → Plugins → GitHub, or log in with the GitHub CLI: gh auth login.';
 const PAGE_SIZE = 30;
 const MAX_LIST_PAGE = 30;
 const MAX_COMMENT_PAGES = 5;
@@ -31,14 +32,21 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return out;
 }
 
-/** Reads GitHub issues and pull requests. `getSettings` is read on every call, so a saved change applies at once. */
-export function createGithubService(repo: GithubRepository, getSettings: () => Settings, now: () => number = Date.now) {
+/**
+ * Reads GitHub issues and pull requests. `getSettings` is read on every call, so a saved change applies at once.
+ * A token in the settings wins; without one the token of the `gh` CLI login is used.
+ */
+export function createGithubService(
+  repo: GithubRepository, getSettings: () => Settings, now: () => number = Date.now,
+  cliToken: CliToken = async () => undefined,
+) {
   const ciCache = new Map<string, { at: number; value: GhChecksResult }>();
 
-  const conn = (): GithubConn => {
-    const token = String(getSettings().token ?? '').trim();
+  const conn = async (): Promise<GithubConn> => {
+    const baseUrl = toBaseUrlFromInput(getSettings().baseUrl);
+    const token = String(getSettings().token ?? '').trim() || (await cliToken(toWebHostFromBase(baseUrl)));
     if (!token) throw new Error(NO_TOKEN);
-    return { baseUrl: toBaseUrlFromInput(getSettings().baseUrl), token };
+    return { baseUrl, token };
   };
   const configuredRepos = () => toReposFromSetting(getSettings().repos);
   const refOf = (input: unknown): GhRef => toRefFromInput(input, toWebHostFromBase(toBaseUrlFromInput(getSettings().baseUrl)));
@@ -72,7 +80,7 @@ export function createGithubService(repo: GithubRepository, getSettings: () => S
   };
 
   const checks = async (input: unknown): Promise<GhChecksResult> => {
-    const c = conn();
+    const c = await conn();
     const r = refOf(input);
     const key = `${c.baseUrl}|${toStringFromRef(r).toLowerCase()}`;
     const hit = ciCache.get(key);
@@ -87,13 +95,13 @@ export function createGithubService(repo: GithubRepository, getSettings: () => S
 
   return {
     /** Never throws: a problem with the setup is reported in `error` so the tab can explain it. */
-    status(): GhStatus {
+    async status(): Promise<GhStatus> {
       let repos: string[] = [];
       try {
         repos = configuredRepos();
         toBaseUrlFromInput(getSettings().baseUrl);
       } catch (e) { return { configured: false, error: (e as Error).message, repos: [] }; }
-      if (!String(getSettings().token ?? '').trim()) return { configured: false, error: NO_TOKEN, repos };
+      try { await conn(); } catch (e) { return { configured: false, error: (e as Error).message, repos }; }
       return { configured: true, repos };
     },
 
@@ -102,7 +110,7 @@ export function createGithubService(repo: GithubRepository, getSettings: () => S
      * `errors`; the others still list. `anyRepo` lets the agent tool search a repository that is not in the settings.
      */
     async list(o: ListOptions = {}, anyRepo = false): Promise<GhListResult> {
-      const c = conn();
+      const c = await conn();
       const configured = configuredRepos();
       let targets = configured;
       if (o.repo) {
@@ -132,7 +140,7 @@ export function createGithubService(repo: GithubRepository, getSettings: () => S
 
     /** The item with its body and comments. A failure to load comments is reported without losing the item. */
     async item(input: unknown): Promise<GhItemResult> {
-      const c = conn();
+      const c = await conn();
       const r = refOf(input);
       let item = fromRawItemToItem((await repo.json(c, `${base(r)}/issues/${r.number}`)).data, r.repo);
       if (item.type === 'pr') {
@@ -148,7 +156,7 @@ export function createGithubService(repo: GithubRepository, getSettings: () => S
     },
 
     async files(input: unknown): Promise<GhFilesResult> {
-      const c = conn();
+      const c = await conn();
       const r = refOf(input);
       const fs = await pages(c, `${base(r)}/pulls/${r.number}/files`, {}, MAX_FILE_PAGES, fromRawListToFiles);
       return { files: fs.all, truncated: fs.truncated };
@@ -158,7 +166,7 @@ export function createGithubService(repo: GithubRepository, getSettings: () => S
 
     /** The unified diff of a PR as text, cut at a size an agent can read. */
     async diff(input: unknown): Promise<string> {
-      const c = conn();
+      const c = await conn();
       const r = refOf(input);
       const text = await repo.text(c, `${base(r)}/pulls/${r.number}`, {}, 'application/vnd.github.diff');
       return text.length > MAX_DIFF ? `${text.slice(0, MAX_DIFF)}\n… (diff truncated at ${MAX_DIFF} characters)` : text;

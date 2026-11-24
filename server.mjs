@@ -4,7 +4,7 @@ const require = __createRequire(import.meta.url);
 // plugin-sdk/index.ts
 var definePlugin = (definition) => definition;
 
-// ../../.agent-crew/worktrees/agent-crew-plugins-20261123-3133f1/github/src/github.mappers.ts
+// ../agent-crew-plugins/agent-crew-plugin-github/src/github.mappers.ts
 var DEFAULT_BASE_URL = "https://api.github.com";
 var MAX_QUERY = 200;
 var MAX_PATCH = 2e4;
@@ -182,8 +182,27 @@ ${clip(c.body.trim(), MAX_COMMENT_TEXT)}`);
 };
 var toLineFromItem = (i) => `${i.ref} [${i.type === "pr" ? "PR" : "issue"}${i.draft ? " draft" : ""}, ${i.state}] ${i.title}${i.author ? ` (@${i.author})` : ""}${i.labels.length ? ` {${i.labels.map((l) => l.name).join(", ")}}` : ""} ${i.url}`.trim();
 
-// ../../.agent-crew/worktrees/agent-crew-plugins-20261123-3133f1/github/src/github.repository.ts
-var TIMEOUT_MS = 2e4;
+// ../agent-crew-plugins/agent-crew-plugin-github/src/github.cli.ts
+import { execFile } from "node:child_process";
+var TIMEOUT_MS = 5e3;
+var TTL_MS = 3e4;
+var cache = /* @__PURE__ */ new Map();
+var run = (host) => new Promise((resolve) => {
+  execFile("gh", ["auth", "token", "--hostname", host], { timeout: TIMEOUT_MS, windowsHide: true }, (err, stdout) => {
+    const token = err ? "" : String(stdout).trim();
+    resolve(token || void 0);
+  });
+});
+var ghCliToken = async (host) => {
+  const hit = cache.get(host);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.token;
+  const token = await run(host);
+  cache.set(host, { at: Date.now(), token });
+  return token;
+};
+
+// ../agent-crew-plugins/agent-crew-plugin-github/src/github.repository.ts
+var TIMEOUT_MS2 = 2e4;
 var SEG = "[A-Za-z0-9_.-]+";
 var ALLOWED = [
   new RegExp(`^/repos/${SEG}/${SEG}/issues$`),
@@ -240,12 +259,12 @@ async function get(conn, path, query, accept) {
     res = await globalThis.fetch(url, {
       method: "GET",
       redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(TIMEOUT_MS2),
       headers: { Authorization: `Bearer ${conn.token}`, Accept: accept, "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "agent-crew-github-plugin" }
     });
   } catch (e) {
     const timedOut = e.name === "TimeoutError" || e.name === "AbortError";
-    throw new Error(redact(timedOut ? `GitHub did not answer within ${TIMEOUT_MS / 1e3} seconds` : `Could not reach GitHub at ${url.host}: ${e.message}`, conn.token));
+    throw new Error(redact(timedOut ? `GitHub did not answer within ${TIMEOUT_MS2 / 1e3} seconds` : `Could not reach GitHub at ${url.host}: ${e.message}`, conn.token));
   }
   if (res.ok) return res;
   let message = "";
@@ -271,8 +290,8 @@ var githubRepository = {
   }
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugins-20261123-3133f1/github/src/github.service.ts
-var NO_TOKEN = "Set your GitHub token in Settings \u2192 Plugins \u2192 GitHub.";
+// ../agent-crew-plugins/agent-crew-plugin-github/src/github.service.ts
+var NO_TOKEN = "Set your GitHub token in Settings \u2192 Plugins \u2192 GitHub, or log in with the GitHub CLI: gh auth login.";
 var PAGE_SIZE = 30;
 var MAX_LIST_PAGE = 30;
 var MAX_COMMENT_PAGES = 5;
@@ -294,12 +313,13 @@ async function mapLimit(items, limit, fn) {
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return out;
 }
-function createGithubService(repo, getSettings, now = Date.now) {
+function createGithubService(repo, getSettings, now = Date.now, cliToken = async () => void 0) {
   const ciCache = /* @__PURE__ */ new Map();
-  const conn = () => {
-    const token = String(getSettings().token ?? "").trim();
+  const conn = async () => {
+    const baseUrl = toBaseUrlFromInput(getSettings().baseUrl);
+    const token = String(getSettings().token ?? "").trim() || await cliToken(toWebHostFromBase(baseUrl));
     if (!token) throw new Error(NO_TOKEN);
-    return { baseUrl: toBaseUrlFromInput(getSettings().baseUrl), token };
+    return { baseUrl, token };
   };
   const configuredRepos = () => toReposFromSetting(getSettings().repos);
   const refOf = (input) => toRefFromInput(input, toWebHostFromBase(toBaseUrlFromInput(getSettings().baseUrl)));
@@ -327,7 +347,7 @@ function createGithubService(repo, getSettings, now = Date.now) {
     return { items: o.type === "issue" ? items.filter((i) => i.type === "issue") : items, next: !!res.nextPage };
   };
   const checks = async (input) => {
-    const c = conn();
+    const c = await conn();
     const r = refOf(input);
     const key = `${c.baseUrl}|${toStringFromRef(r).toLowerCase()}`;
     const hit = ciCache.get(key);
@@ -341,7 +361,7 @@ function createGithubService(repo, getSettings, now = Date.now) {
   };
   return {
     /** Never throws: a problem with the setup is reported in `error` so the tab can explain it. */
-    status() {
+    async status() {
       let repos = [];
       try {
         repos = configuredRepos();
@@ -349,7 +369,11 @@ function createGithubService(repo, getSettings, now = Date.now) {
       } catch (e) {
         return { configured: false, error: e.message, repos: [] };
       }
-      if (!String(getSettings().token ?? "").trim()) return { configured: false, error: NO_TOKEN, repos };
+      try {
+        await conn();
+      } catch (e) {
+        return { configured: false, error: e.message, repos };
+      }
       return { configured: true, repos };
     },
     /**
@@ -357,7 +381,7 @@ function createGithubService(repo, getSettings, now = Date.now) {
      * `errors`; the others still list. `anyRepo` lets the agent tool search a repository that is not in the settings.
      */
     async list(o = {}, anyRepo = false) {
-      const c = conn();
+      const c = await conn();
       const configured = configuredRepos();
       let targets = configured;
       if (o.repo) {
@@ -393,7 +417,7 @@ function createGithubService(repo, getSettings, now = Date.now) {
     },
     /** The item with its body and comments. A failure to load comments is reported without losing the item. */
     async item(input) {
-      const c = conn();
+      const c = await conn();
       const r = refOf(input);
       let item = fromRawItemToItem((await repo.json(c, `${base(r)}/issues/${r.number}`)).data, r.repo);
       if (item.type === "pr") {
@@ -408,7 +432,7 @@ function createGithubService(repo, getSettings, now = Date.now) {
       }
     },
     async files(input) {
-      const c = conn();
+      const c = await conn();
       const r = refOf(input);
       const fs2 = await pages(c, `${base(r)}/pulls/${r.number}/files`, {}, MAX_FILE_PAGES, fromRawListToFiles);
       return { files: fs2.all, truncated: fs2.truncated };
@@ -416,7 +440,7 @@ function createGithubService(repo, getSettings, now = Date.now) {
     checks,
     /** The unified diff of a PR as text, cut at a size an agent can read. */
     async diff(input) {
-      const c = conn();
+      const c = await conn();
       const r = refOf(input);
       const text = await repo.text(c, `${base(r)}/pulls/${r.number}`, {}, "application/vnd.github.diff");
       return text.length > MAX_DIFF ? `${text.slice(0, MAX_DIFF)}
@@ -426,11 +450,11 @@ function createGithubService(repo, getSettings, now = Date.now) {
   };
 }
 
-// ../../.agent-crew/worktrees/agent-crew-plugins-20261123-3133f1/github/src/repoMatch.ts
-import { execFile } from "node:child_process";
+// ../agent-crew-plugins/agent-crew-plugin-github/src/repoMatch.ts
+import { execFile as execFile2 } from "node:child_process";
 import fs from "node:fs";
 var readOriginUrl = (dir) => new Promise((resolve) => {
-  execFile("git", ["-C", dir, "remote", "get-url", "origin"], { timeout: 5e3 }, (err, stdout) => resolve(err ? void 0 : stdout.trim() || void 0));
+  execFile2("git", ["-C", dir, "remote", "get-url", "origin"], { timeout: 5e3 }, (err, stdout) => resolve(err ? void 0 : stdout.trim() || void 0));
 });
 async function findLocalRepo(paths, repo, webHost, readOrigin = readOriginUrl, exists = fs.existsSync) {
   const want = repo.toLowerCase();
@@ -444,12 +468,12 @@ async function findLocalRepo(paths, repo, webHost, readOrigin = readOriginUrl, e
   return { repoPath: matches.length === 1 ? matches[0] : void 0, matches: matches.length };
 }
 
-// ../../.agent-crew/worktrees/agent-crew-plugins-20261123-3133f1/github/src/server.ts
+// ../agent-crew-plugins/agent-crew-plugin-github/src/server.ts
 var toTypeFromInput = (v) => v === "issue" || v === "pr" ? v : "all";
 var toQueryString = (v) => v === void 0 || v === null || v === "" ? void 0 : String(v);
-var server_default = definePlugin({
+var createPlugin = (cliToken) => definePlugin({
   setup(ctx) {
-    const github = createGithubService(githubRepository, () => ctx.settings.get());
+    const github = createGithubService(githubRepository, () => ctx.settings.get(), Date.now, cliToken);
     ctx.router.get("/status", () => github.status()).get("/items", (req) => github.list({
       repo: toQueryString(req.query.get("repo")),
       type: toTypeFromInput(req.query.get("type")),
@@ -498,15 +522,18 @@ var server_default = definePlugin({
   async validateSettings(values) {
     toBaseUrlFromInput(values.baseUrl);
     toReposFromSetting(values.repos);
-    const token = String(values.token ?? "").trim();
+    const baseUrl = toBaseUrlFromInput(values.baseUrl);
+    const token = String(values.token ?? "").trim() || await cliToken(toWebHostFromBase(baseUrl));
     if (!token) return;
     try {
-      await githubRepository.json({ baseUrl: toBaseUrlFromInput(values.baseUrl), token }, "/rate_limit");
+      await githubRepository.json({ baseUrl, token }, "/rate_limit");
     } catch (e) {
       throw new Error(`GitHub: ${e.message}`);
     }
   }
 });
+var server_default = createPlugin(ghCliToken);
 export {
+  createPlugin,
   server_default as default
 };

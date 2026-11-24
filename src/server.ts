@@ -1,5 +1,6 @@
 import { definePlugin } from '@agent-crew/plugin-sdk';
-import { toBaseUrlFromInput, toLineFromItem, toRepoFromInput, toReposFromSetting, toTextFromItem } from './github.mappers.js';
+import { toBaseUrlFromInput, toLineFromItem, toRepoFromInput, toReposFromSetting, toTextFromItem, toWebHostFromBase } from './github.mappers.js';
+import { ghCliToken, type CliToken } from './github.cli.js';
 import { githubRepository } from './github.repository.js';
 import { createGithubService } from './github.service.js';
 import type { GhFilterType, GhMatchResult } from './github.types.js';
@@ -8,9 +9,9 @@ import { findLocalRepo } from './repoMatch.js';
 const toTypeFromInput = (v: unknown): GhFilterType => (v === 'issue' || v === 'pr' ? v : 'all');
 const toQueryString = (v: unknown): string | undefined => (v === undefined || v === null || v === '' ? undefined : String(v));
 
-export default definePlugin({
+export const createPlugin = (cliToken: CliToken) => definePlugin({
   setup(ctx) {
-    const github = createGithubService(githubRepository, () => ctx.settings.get());
+    const github = createGithubService(githubRepository, () => ctx.settings.get(), Date.now, cliToken);
 
     ctx.router
       .get('/status', () => github.status())
@@ -66,10 +67,13 @@ export default definePlugin({
   async validateSettings(values) {
     toBaseUrlFromInput(values.baseUrl);
     toReposFromSetting(values.repos);
-    const token = String(values.token ?? '').trim();
+    const baseUrl = toBaseUrlFromInput(values.baseUrl);
+    const token = String(values.token ?? '').trim() || (await cliToken(toWebHostFromBase(baseUrl)));
     if (!token) return;
     try {
-      await githubRepository.json({ baseUrl: toBaseUrlFromInput(values.baseUrl), token }, '/rate_limit');
+      await githubRepository.json({ baseUrl, token }, '/rate_limit');
     } catch (e) { throw new Error(`GitHub: ${(e as Error).message}`); }
   },
 });
+
+export default createPlugin(ghCliToken);

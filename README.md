@@ -14,8 +14,12 @@ Browse open GitHub issues and pull requests in Agent Crew, start a task from one
 | Setting | Meaning |
 |---------|---------|
 | GitHub API base URL | Default `https://api.github.com`. GitHub Enterprise Server: `https://HOSTNAME/api/v3`. Enterprise Cloud with data residency: `https://api.SUBDOMAIN.ghe.com`. HTTPS only (HTTP is allowed for localhost). |
-| GitHub token | Secret. Stays on the server; the browser only learns whether it is set. |
+| GitHub token | Optional secret. Leave it empty to use your `gh` CLI login (see below). Stays on the server; the browser only learns whether it is set. |
 | Repositories | Comma-separated `owner/repo` list shown in the tab. Optional; without it the tab is empty but New Task and the agent tools still work with a pasted ref. |
+
+### Authenticate with the GitHub CLI (no token to paste)
+
+Install the [GitHub CLI](https://cli.github.com) and run `gh auth login`. With the token setting empty, the plugin runs `gh auth token --hostname <host>` (host taken from the API base URL, so GitHub Enterprise works after `gh auth login --hostname HOST`) and uses that token for its read-only requests. The token is never stored by the plugin and is re-read every 30 seconds, so `gh auth login` or `gh auth refresh` applies without a restart. A token in the settings takes priority. The login needs the `repo` scope, which `gh auth login` grants by default.
 
 ### Token permissions
 
@@ -32,7 +36,7 @@ A fine-grained token with read access to **Issues**, **Pull requests**, **Conten
 ## Develop
 
 ```bash
-cd github
+cd agent-crew-plugin-github
 npm test              # node:test with the host's tsx (AGENT_CREW_DIR, default ~/Desktop/agent-crew)
 npm run typecheck
 npm run plugin:build -- <path to this folder>   # run in the Agent Crew checkout; writes server.mjs and web.js
@@ -42,14 +46,13 @@ npm run plugin:build -- <path to this folder>   # run in the Agent Crew checkout
 
 ## Installing from Git
 
-Agent Crew's Install from Git clones a repository and needs `plugin.json` and the bundles at its **root**. This plugin lives in the `github/` folder of the plugins repository, so publish it as its own branch whose root is the plugin:
+Agent Crew's Install from Git clones a repository and needs `plugin.json` and the bundles at its **root**. This folder is its own git repository with the plugin at the root, so push it as is:
 
 ```bash
-git subtree split --prefix=github -b plugin/github
-git push origin plugin/github          # or push the branch to a repository of its own
+git push origin main
 ```
 
-Then Settings → Plugins → **Install from Git** → the repository URL with branch `plugin/github`. The plugin starts disabled; turn it on and fill in the token. Re-run the split and push after each release; **Update** in Agent Crew pulls it.
+Then Settings → Plugins → **Install from Git** → the repository URL (branch `main`). The plugin starts disabled; turn it on. If `gh auth login` is done there is nothing else to fill in; otherwise add a token. Push again after each release; **Update** in Agent Crew pulls it. If this folder ever becomes a subfolder of a larger repository, publish it with `git subtree split --prefix=<folder> -b plugin/github` instead.
 
 ## Host follow-up
 
