@@ -1,11 +1,15 @@
-import type { NewTaskDraft } from '@agent-crew/plugin-sdk/web';
-import type { GhCheck, GhCi, GhComment, GhFile, GhItem, GhLabel, GhRef, GhState } from './github.types.js';
+import type {
+  GhAccount, GhCheck, GhCi, GhComment, GhFile, GhItem, GhLabel, GhRate, GhRef, GhReview, GhState, GhTaskDraft, GhTaskKind,
+} from './github.types.js';
 
 export const DEFAULT_BASE_URL = 'https://api.github.com';
 const MAX_QUERY = 200;
 const MAX_PATCH = 20_000;
 const MAX_COMMENT_TEXT = 4_000;
 const MAX_AGENT_TEXT = 40_000;
+const MAX_CHECK_TEXT = 6_000;
+
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}\n… (truncated)` : s);
 
 type Raw = Record<string, unknown>;
 const isRaw = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -81,6 +85,8 @@ const toLabel = (l: unknown): GhLabel | undefined => {
   return isRaw(l) && str(l.name) ? { name: str(l.name), color: /^[0-9a-f]{6}$/i.test(str(l.color)) ? str(l.color) : '' } : undefined;
 };
 
+const toLogins = (v: unknown): string[] => (Array.isArray(v) ? v.map((u) => (isRaw(u) ? str(u.login) : '')).filter(Boolean) : []);
+
 /** One entry of `/issues`, `/pulls` or `/search/issues`. Anything else throws. */
 export const fromRawItemToItem = (raw: unknown, repo: string): GhItem => {
   if (!isRaw(raw) || !num(raw.number) || typeof raw.title !== 'string') throw unexpected('item');
@@ -91,6 +97,8 @@ export const fromRawItemToItem = (raw: unknown, repo: string): GhItem => {
   return {
     ref: `${repo}#${number}`, repo, number, type: isPr ? 'pr' : 'issue', title: raw.title,
     author: isRaw(raw.user) ? str(raw.user.login) : '',
+    authorAvatar: isRaw(raw.user) ? toSafeUrl(raw.user.avatar_url) : '',
+    assignees: toLogins(raw.assignees), reviewers: toLogins(raw.requested_reviewers),
     labels: (Array.isArray(raw.labels) ? raw.labels : []).map(toLabel).filter((l): l is GhLabel => !!l),
     state, draft: raw.draft === true, url: toSafeUrl(raw.html_url), comments: num(raw.comments),
     updatedAt: str(raw.updated_at), body: str(raw.body),
@@ -131,7 +139,12 @@ export const fromRawChecksToChecks = (raw: unknown): GhCheck[] => {
   if (!isRaw(raw) || !Array.isArray(raw.check_runs)) throw unexpected('checks');
   return raw.check_runs.map((c) => {
     if (!isRaw(c)) throw unexpected('check');
-    return { name: str(c.name), status: str(c.status), conclusion: str(c.conclusion) || null, url: toSafeUrl(c.html_url) };
+    const out = isRaw(c.output) ? c.output : {};
+    return {
+      name: str(c.name), status: str(c.status), conclusion: str(c.conclusion) || null, url: toSafeUrl(c.html_url),
+      startedAt: str(c.started_at), completedAt: str(c.completed_at),
+      title: clip(str(out.title), MAX_CHECK_TEXT), summary: clip(str(out.summary), MAX_CHECK_TEXT), text: clip(str(out.text), MAX_CHECK_TEXT),
+    };
   });
 };
 
@@ -171,13 +184,14 @@ export const toRemoteFromUrl = (url: string): { host: string; repo: string } | u
 const kind = (i: GhItem) => (i.type === 'pr' ? 'pull request' : 'issue');
 
 /** Text for the New Task form. */
-export const toDraftFromItem = (item: GhItem): NewTaskDraft => ({
+export const toDraftFromItem = (item: GhItem): GhTaskDraft => ({
   title: `${item.repo}#${item.number}: ${item.title}`,
-  problem: [`GitHub ${kind(item)} ${item.ref}: ${item.title}`, ...(item.url ? [item.url] : []), '', item.body.trim() || '(no description)'].join('\n'),
+  problem: [
+    `GitHub ${kind(item)} ${item.ref}: ${item.title}`, ...(item.url ? [item.url] : []), '', item.body.trim() || '(no description)',
+    ...(item.comments ? ['', `${item.comments} comment${item.comments === 1 ? '' : 's'} on GitHub${item.url ? `: ${item.url}` : ''}`] : []),
+  ].join('\n'),
   link: { label: item.ref, url: item.url || undefined },
 });
-
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}\n… (truncated)` : s);
 
 /** What an agent reads for one item: header, body and comments. */
 export const toTextFromItem = (item: GhItem, comments: GhComment[], note?: string): string => {
@@ -197,3 +211,101 @@ export const toTextFromItem = (item: GhItem, comments: GhComment[], note?: strin
 /** One line per result for the agent's search tool. */
 export const toLineFromItem = (i: GhItem): string =>
   `${i.ref} [${i.type === 'pr' ? 'PR' : 'issue'}${i.draft ? ' draft' : ''}, ${i.state}] ${i.title}${i.author ? ` (@${i.author})` : ''}${i.labels.length ? ` {${i.labels.map((l) => l.name).join(', ')}}` : ''} ${i.url}`.trim();
+
+/** The facts of a PR the list needs, from `/pulls/{n}`. */
+export const fromRawPullToSummary = (raw: unknown) => {
+  if (!isRaw(raw)) throw unexpected('pull request');
+  const { sha, draft } = fromRawPullToHead(raw);
+  const head = raw.head as Raw;
+  const base = isRaw(raw.base) ? raw.base : {};
+  return {
+    sha, draft, branch: str(head.ref), base: str(base.ref),
+    additions: num(raw.additions), deletions: num(raw.deletions), changedFiles: num(raw.changed_files),
+    comments: num(raw.comments), reviewComments: num(raw.review_comments),
+  };
+};
+
+/**
+ * The review state from a PR's reviews: the latest decision of each reviewer counts.
+ * GitHub's own `reviewDecision` also depends on branch protection, which a read-only token cannot see, so this is derived.
+ */
+export const toReviewFromReviews = (raw: unknown, author: string): GhReview => {
+  if (!Array.isArray(raw)) throw unexpected('reviews');
+  const latest = new Map<string, string>();
+  for (const r of raw) {
+    if (!isRaw(r)) continue;
+    const who = isRaw(r.user) ? str(r.user.login) : '';
+    const state = str(r.state).toUpperCase();
+    if (!who || who === author || !['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(state)) continue;
+    if (state === 'DISMISSED') latest.delete(who); else latest.set(who, state);
+  }
+  const states = [...latest.values()];
+  if (states.includes('CHANGES_REQUESTED')) return 'changes_requested';
+  return states.includes('APPROVED') ? 'approved' : 'review_required';
+};
+
+export const toCountsFromChecks = (checks: GhCheck[]) => {
+  const failing = checks.filter((c) => c.status === 'completed' && c.conclusion && FAILING.has(c.conclusion));
+  const running = checks.filter((c) => c.status !== 'completed').length;
+  return {
+    total: checks.length, failed: failing.length, running, passed: checks.length - failing.length - running,
+    failing: failing.map((c) => c.name),
+  };
+};
+
+/** `x-ratelimit-*` headers, or undefined when GitHub did not send them. */
+export const toRateFromHeaders = (h: Headers): GhRate | undefined => {
+  const limit = Number(h.get('x-ratelimit-limit'));
+  const remaining = Number(h.get('x-ratelimit-remaining'));
+  const reset = Number(h.get('x-ratelimit-reset'));
+  return h.get('x-ratelimit-remaining') !== null && Number.isFinite(limit) && Number.isFinite(remaining) && reset > 0
+    ? { limit, remaining, resetAt: reset * 1000 } : undefined;
+};
+
+export const fromRawUserToAccount = (raw: unknown, host: string): GhAccount => {
+  if (!isRaw(raw) || !str(raw.login)) throw unexpected('user');
+  return { login: str(raw.login), avatar: toSafeUrl(raw.avatar_url), host };
+};
+
+export const fromRawReviewCommentsToText = (raw: unknown): string => {
+  if (!Array.isArray(raw)) throw unexpected('review comments');
+  return raw.filter(isRaw).map((c) => `${str(c.path)}${num(c.line) ? `:${num(c.line)}` : ''} (${isRaw(c.user) ? str(c.user.login) : 'unknown'})\n${clip(str(c.body).trim(), MAX_COMMENT_TEXT)}`).join('\n\n');
+};
+
+export const toTextFromChecks = (checks: GhCheck[]): string =>
+  checks.filter((c) => c.status === 'completed' && c.conclusion && FAILING.has(c.conclusion))
+    .map((c) => [`## ${c.name}: ${c.conclusion}`, c.url, c.title, c.summary, c.text].filter(Boolean).join('\n')).join('\n\n');
+
+const TASK_TEXT: Record<GhTaskKind, string> = {
+  fix_checks: 'Fix the failing checks of this pull request. Read the check output below, find the cause, fix it on the PR branch and make the checks pass.',
+  address_review: 'Address the open review comments on this pull request. Work through each thread on the PR branch.',
+  review: 'Review this pull request: read the diff and write a review report. Do not post anything to GitHub.',
+  continue: 'Continue the work of this pull request on its branch.',
+  new: 'Start a new task from this pull request, on a new branch.',
+  issue: 'Work on this issue.',
+};
+
+export const toKindTitle = (kind: GhTaskKind): string => ({
+  fix_checks: 'Fix checks', address_review: 'Address review', review: 'Review', continue: 'Continue', new: '', issue: '',
+}[kind]);
+
+/** The New Task draft for a PR task. `parts` is the context the user chose; an empty part is left out. */
+export const toDraftFromTask = (
+  item: GhItem, kind: GhTaskKind, branch: string | undefined,
+  parts: { checks?: string; body?: string; diff?: string; comments?: string },
+): GhTaskDraft => {
+  const prefix = toKindTitle(kind);
+  const onBranch = kind !== 'new' && kind !== 'issue' && !!branch;
+  const sections = [
+    ['Failing checks', parts.checks], ['PR description', parts.body], ['Review comments', parts.comments], ['Diff', parts.diff],
+  ].filter(([, t]) => t?.trim()).map(([h, t]) => `## ${h}\n${t}`);
+  return {
+    title: `${prefix ? `${prefix}: ` : ''}${item.repo}#${item.number}: ${item.title}`,
+    problem: [
+      `${TASK_TEXT[kind]}${onBranch ? ` Work on branch \`${branch}\` (check out the existing PR branch, do not create a new one).` : ''}`,
+      '', `GitHub ${kind === 'issue' ? 'issue' : 'pull request'} ${item.ref}: ${item.title}`, ...(item.url ? [item.url] : []), '', ...sections,
+    ].join('\n').trim(),
+    link: { label: item.ref, url: item.url || undefined },
+    ...(onBranch ? { branch, existingBranch: true } : {}),
+  };
+};

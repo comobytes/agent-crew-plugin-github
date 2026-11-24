@@ -1,120 +1,348 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Card, Drawer, Flex, Input, List, Segmented, Select, Typography } from 'antd';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Drawer } from 'antd';
+import type { InputRef } from 'antd';
+import styled from 'styled-components';
 import type { WebPluginContext } from '@agent-crew/plugin-sdk/web';
 import { GithubDetail } from './GithubDetail';
-import { CiTag, LabelTags, StateTag, timeAgo } from './GithubBits';
-import type { GhChecksResult, GhCi, GhFilterType, GhItem, GhListResult, GhStatus } from './github.types';
+import { GithubHeader } from './GithubHeader';
+import { GithubRow } from './GithubRow';
+import { GithubToolbar } from './GithubToolbar';
+import { Empty, Failure, Loading, NotSetUp, RepoError } from './GithubStates';
+import { TaskConfirm, type TaskConfirmValue } from './TaskConfirm';
+import { BRAND } from './github.theme';
+import { isSummary, toCounts, toVisible, type GhPrInfo, type GhQuick } from './github.view';
+import type {
+  GhFilterType, GhItem, GhListResult, GhPrsResult, GhRate, GhRunsResult, GhStatus, GhTaskKind, GhTaskLink, GhTaskResult,
+} from './github.types';
 
-const CI_CONCURRENCY = 4;
+const PR_BATCH = 10;
+const RUNS_POLL_MS = 15_000;
 
-const toErrorStatus = (e: Error): GhStatus => ({ configured: false, error: e.message, repos: [] });
+const Page = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+`;
 
-/** The tab: open issues and pull requests of the configured repositories. */
-export const GithubTab = ({ ctx }: { ctx: WebPluginContext }) => {
+const Section = styled.section`
+  border: 1px solid ${BRAND.line};
+  border-radius: 6px;
+  background: ${BRAND.panel};
+`;
+
+const SectionHead = styled.button`
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid ${BRAND.lineSoft};
+  background: transparent;
+  color: ${BRAND.text2};
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+`;
+
+const Foot = styled.div`
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 8px 12px;
+  color: ${BRAND.muted};
+  font-size: 12px;
+`;
+
+const LinkButton = styled.button`
+  border: 0;
+  background: transparent;
+  color: ${BRAND.link};
+  cursor: pointer;
+`;
+
+/** Optional host features. A host that has them can open a run and start a task on an existing branch; older hosts only have `newTask`. */
+type HostContext = WebPluginContext & {
+  openRun?: (id: string) => void;
+  startTask?: (draft: GhTaskResult['draft']) => void;
+};
+
+const ISSUES_SHOWN = 10;
+const QUICK_DEFAULT: GhQuick = { involvesMe: true, reviewRequested: false, agentCrew: false };
+
+type Target = { ref: string; kind: GhTaskKind };
+
+type GithubTabProps = { ctx: WebPluginContext };
+
+/** The tab: what needs doing in the configured repositories, each PR or issue one click from a task. */
+export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
+  const ctx = baseCtx as HostContext;
   const [status, setStatus] = useState<GhStatus | null>(null);
-  const [repo, setRepo] = useState<string | undefined>();
+  const [repos, setRepos] = useState<string[]>([]);
+  const [hidden, setHidden] = useState<string[]>([]);
   const [type, setType] = useState<GhFilterType>('all');
   const [q, setQ] = useState('');
+  const [quick, setQuick] = useState<GhQuick>(QUICK_DEFAULT);
   const [items, setItems] = useState<GhItem[]>([]);
   const [errors, setErrors] = useState<GhListResult['errors']>([]);
   const [nextPage, setNextPage] = useState<number | undefined>();
   const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [ci, setCi] = useState<Record<string, GhCi>>({});
-  const [draft, setDraft] = useState<Record<string, boolean>>({});
+  const [rate, setRate] = useState<GhRate | undefined>();
+  const [syncedAt, setSyncedAt] = useState<number | undefined>();
+  const [prs, setPrs] = useState<Record<string, GhPrInfo>>({});
+  const [runs, setRuns] = useState<Record<string, GhTaskLink>>({});
   const [selected, setSelected] = useState<string | null>(null);
+  const [target, setTarget] = useState<Target | null>(null);
+  const [prOpen, setPrOpen] = useState(true);
+  const [issueOpen, setIssueOpen] = useState(true);
+  const [showAll, setShowAll] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   /** Answers of an older request are dropped: only the latest request may change the list. */
   const request = useRef(0);
   const asked = useRef(new Set<string>());
+  const search = useRef<InputRef>(null);
+
+  const loadStatus = useCallback(() => {
+    ctx.api<GhStatus>('/status').then((s) => { setStatus(s); setRate((r) => s.rate ?? r); }).catch((e: Error) => setStatus({ configured: false, error: e.message, repos: [] }));
+  }, [ctx]);
+  useEffect(loadStatus, [loadStatus]);
+
+  const active = useMemo(() => (repos.length ? repos : status?.repos ?? []).filter((r) => !hidden.includes(r)), [repos, status, hidden]);
+  const ready = !!status?.configured && !!status.repos.length;
 
   const load = useCallback(async (page: number) => {
     const mine = ++request.current;
     setLoading(true);
     setFailure(null);
     try {
-      const params = new URLSearchParams({ type, page: String(page) });
-      if (repo) params.set('repo', repo);
+      const params = new URLSearchParams({ type: 'all', page: String(page) });
+      if (active.length) params.set('repo', active.join(','));
       if (q.trim()) params.set('q', q.trim());
       const r = await ctx.api<GhListResult>(`/items?${params}`);
       if (mine !== request.current) return;
       setItems((cur) => (page === 1 ? r.items : [...cur, ...r.items.filter((i) => !cur.some((c) => c.ref === i.ref))]));
       setErrors(r.errors);
       setNextPage(r.nextPage);
+      if (r.rate) setRate(r.rate);
+      setSyncedAt(Date.now());
+      setLoaded(true);
     } catch (e) {
-      if (mine !== request.current) return;
-      if (page === 1) { setItems([]); setNextPage(undefined); }
-      setErrors([]);
-      setFailure((e as Error).message);
+      // The last good list stays on screen: a rate limit or a bad answer must not blank the tab.
+      if (mine === request.current) setFailure((e as Error).message);
     } finally {
       if (mine === request.current) setLoading(false);
     }
-  }, [ctx, repo, type, q]);
+  }, [ctx, active, q]);
 
-  useEffect(() => { ctx.api<GhStatus>('/status').then(setStatus).catch((e: Error) => setStatus(toErrorStatus(e))); }, [ctx]);
-
-  const ready = !!status?.configured && !!status.repos.length;
   useEffect(() => { if (ready) { asked.current.clear(); void load(1); } }, [ready, load]);
 
-  // CI is asked per PR, a few at a time, so a long list does not hit GitHub all at once.
+  // Rows show the PR's checks and review. They are asked in batches of a few, so a long list is not one request per row.
   useEffect(() => {
-    const todo = items.filter((i) => i.type === 'pr' && !asked.current.has(i.ref));
-    todo.forEach((i) => asked.current.add(i.ref));
-    let next = 0;
-    const worker = async () => {
-      while (next < todo.length) {
-        const i = todo[next++];
-        const r = await ctx.api<GhChecksResult>(`/item/checks?ref=${encodeURIComponent(i.ref)}`).catch(() => undefined);
-        setCi((cur) => ({ ...cur, [i.ref]: r ? r.ci : 'unknown' }));
-        if (r) setDraft((cur) => ({ ...cur, [i.ref]: r.draft }));
-      }
-    };
-    void Promise.all(Array.from({ length: Math.min(CI_CONCURRENCY, todo.length) }, worker));
+    const todo = items.filter((i) => i.type === 'pr' && !asked.current.has(i.ref)).map((i) => i.ref);
+    todo.forEach((r) => asked.current.add(r));
+    for (let at = 0; at < todo.length; at += PR_BATCH) {
+      const refs = todo.slice(at, at + PR_BATCH);
+      ctx.api<GhPrsResult>(`/prs?refs=${encodeURIComponent(refs.join(','))}`)
+        .then((r) => { setPrs((cur) => ({ ...cur, ...r.prs })); if (r.rate) setRate(r.rate); })
+        .catch((e: Error) => setPrs((cur) => ({ ...cur, ...Object.fromEntries(refs.map((r) => [r, { error: e.message }])) })));
+    }
   }, [items, ctx]);
 
+  // Which items have a task: read from the host's runs, so it survives a reload.
+  const loadRuns = useCallback(() => { ctx.api<GhRunsResult>('/runs').then((r) => setRuns(r.byRef)).catch(() => undefined); }, [ctx]);
+  useEffect(() => {
+    loadRuns();
+    const t = setInterval(loadRuns, RUNS_POLL_MS);
+    return () => clearInterval(t);
+  }, [loadRuns]);
+
+  // `/` focuses the search, unless a field already has the focus.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName ?? '') && !el?.isContentEditable) {
+        e.preventDefault();
+        search.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const login = status?.account?.login ?? '';
+  const noTasks = !ctx.newTask && !ctx.startTask;
+  const visible = useMemo(() => toVisible(items, type, quick, login, prs), [items, type, quick, login, prs]);
+  const counts = useMemo(() => toCounts(items, quick, login, prs), [items, quick, login, prs]);
+  const prRows = visible.filter((i) => i.type === 'pr');
+  const issueRows = visible.filter((i) => i.type === 'issue');
+  const shownIssues = showAll ? issueRows : issueRows.slice(0, ISSUES_SHOWN);
+
+  const hand = (draft: GhTaskResult['draft']) => { (ctx.startTask ?? ctx.newTask)?.(draft); setTimeout(loadRuns, 2_000); };
+  const startTask = async (ref: string, kind: GhTaskKind, value?: TaskConfirmValue) => {
+    const r = await ctx.api<GhTaskResult>('/task', { ref, kind, ...(value ?? {}) }, 'POST');
+    setNotice(r.note ? `Some context could not be read: ${r.note}` : r.localMatches ? null : `No local match for ${r.repo}. Choose the repository in New Task.`);
+    hand(r.draft);
+  };
+  const handleStart = (item: GhItem, kind: GhTaskKind) => {
+    if (kind === 'issue' || item.type === 'issue') { startTask(item.ref, 'issue').catch((e: Error) => setNotice(e.message)); return; }
+    setTarget({ ref: item.ref, kind });
+  };
+  const handleStartRef = (ref: string, kind: GhTaskKind) => {
+    const item = items.find((i) => i.ref === ref);
+    if (item) handleStart(item, kind);
+  };
+  const handleConfirm = async (value: TaskConfirmValue) => {
+    if (!target) return;
+    await startTask(target.ref, target.kind, value);
+    setTarget(null);
+  };
+  const handleRefresh = () => { asked.current.clear(); setPrs({}); loadStatus(); void load(1); loadRuns(); };
+  const handleRecheck = () => { setStatus(null); loadStatus(); };
+  const handleQuick = (key: keyof GhQuick) => setQuick((c) => ({ ...c, [key]: !c[key] }));
+  const handleHide = (repo: string) => () => setHidden((h) => [...h, repo]);
+  const handleClearInvolves = () => setQuick((c) => ({ ...c, involvesMe: false }));
+  const openTask = ctx.openRun ? (t: GhTaskLink) => ctx.openRun?.(t.id) : undefined;
+  const handleSelect = (ref: string) => setSelected(ref);
+  const handleCloseDetail = () => setSelected(null);
+  const handleCancel = () => setTarget(null);
+  const togglePr = () => setPrOpen((o) => !o);
+  const toggleIssues = () => setIssueOpen((o) => !o);
+  const handleMore = () => setShowAll(true);
+  const handleNext = () => { if (nextPage) void load(nextPage); };
+
   if (!status) return null;
-  if (!status.configured) return <Card size="small" title="GitHub"><Typography.Text type="secondary">{status.error ?? 'Not set up'}</Typography.Text></Card>;
-  if (!status.repos.length) return <Card size="small" title="GitHub"><Typography.Text type="secondary">No repositories are set. Add owner/repo values in Settings → Plugins → GitHub. You can still start a task from a pasted issue or PR link in New Task.</Typography.Text></Card>;
+  if (!status.configured || !status.repos.length) return <NotSetUp status={status} onCheck={handleRecheck} />;
+
+  const targetItem = target ? items.find((i) => i.ref === target.ref) : undefined;
+  const targetPr = target ? prs[target.ref] : undefined;
+  const first = active[0] ?? status.repos[0];
+  const filters = [quick.involvesMe && login ? 'involves me' : '', quick.reviewRequested ? 'review requested' : '', quick.agentCrew ? 'opened by agent-crew' : ''].filter(Boolean);
+  const rowFor = (i: GhItem) => (
+    <GithubRow
+      key={i.ref}
+      item={i}
+      pr={prs[i.ref]}
+      task={runs[i.ref]}
+      selected={selected === i.ref}
+      noTasks={noTasks}
+      onSelect={handleSelect}
+      onStart={handleStart}
+      onOpenTask={openTask}
+    />
+  );
 
   return (
-    <Flex vertical gap={12}>
-      <Flex gap={8} wrap>
-        <Select
-          style={{ minWidth: 160, flex: '1 1 160px' }} allowClear placeholder="All repositories" value={repo} onChange={setRepo}
-          options={status.repos.map((r) => ({ value: r, label: r }))}
-        />
-        <Segmented<GhFilterType> value={type} onChange={setType} options={[{ value: 'all', label: 'All' }, { value: 'issue', label: 'Issues' }, { value: 'pr', label: 'PRs' }]} />
-        <Input.Search
-          style={{ flex: '2 1 200px' }} placeholder="Search title and text" allowClear defaultValue={q} onSearch={setQ}
-          enterButton="Search"
-        />
-        <Button onClick={() => { asked.current.clear(); setCi({}); void load(1); }} loading={loading}>Refresh</Button>
-      </Flex>
-      {failure && <Alert type="error" showIcon message={failure} />}
-      {errors.map((e) => <Alert key={e.repo} type="warning" showIcon message={`${e.repo}: ${e.message}`} />)}
-      <List
-        size="small" bordered loading={loading && !items.length} dataSource={items}
-        locale={{ emptyText: failure ? 'Nothing to show' : q.trim() ? 'No open issues or pull requests match' : 'No open issues or pull requests' }}
-        loadMore={nextPage ? <Flex justify="center" style={{ padding: 8 }}><Button loading={loading} onClick={() => void load(nextPage)}>Load more</Button></Flex> : null}
-        renderItem={(i) => (
-          <List.Item onClick={() => setSelected(i.ref)} style={{ cursor: 'pointer' }}>
-            <Flex vertical gap={4} style={{ minWidth: 0, width: '100%' }}>
-              <Typography.Text strong style={{ wordBreak: 'break-word' }}>{i.title}</Typography.Text>
-              <Flex gap={4} wrap align="center">
-                <StateTag item={{ ...i, draft: i.draft || draft[i.ref] === true }} />
-                {i.type === 'pr' && <CiTag ci={ci[i.ref]} />}
-                <LabelTags item={i} />
-              </Flex>
-              <Flex gap={8} wrap align="center">
-                <Typography.Text type="secondary">{i.ref} · {i.author || 'unknown'} · {timeAgo(i.updatedAt)}</Typography.Text>
-                {i.url && <a href={i.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Open on GitHub</a>}
-              </Flex>
-            </Flex>
-          </List.Item>
-        )}
+    <Page>
+      <GithubHeader
+        status={status}
+        rate={rate}
+        syncedAt={syncedAt}
+        repos={active}
+        prs={items.filter((i) => i.type === 'pr').length}
+        issues={items.filter((i) => i.type === 'issue').length}
+        loading={loading}
+        onRefresh={handleRefresh}
       />
-      <Drawer open={!!selected} onClose={() => setSelected(null)} width="min(720px, 100vw)" destroyOnHidden title={selected ?? ''}>
-        {selected && <GithubDetail ctx={ctx} itemRef={selected} />}
+      <GithubToolbar
+        ref={search}
+        allRepos={status.repos}
+        repos={repos}
+        type={type}
+        counts={counts}
+        quick={quick}
+        search={q}
+        onRepos={setRepos}
+        onType={setType}
+        onQuick={handleQuick}
+        onSearch={setQ}
+      />
+      {failure && (
+        <Failure
+          message={failure}
+          kept={items.length > 0}
+          onRetry={handleRefresh}
+        />
+      )}
+      {notice && (
+        <Alert
+          type="info"
+          showIcon
+          closable
+          message={notice}
+          onClose={() => setNotice(null)}
+        />
+      )}
+      {noTasks && <Alert type="info" showIcon message="This version of Agent Crew cannot start a task from a plugin tab. Use New Task → GitHub instead." />}
+      {errors.filter((e) => !hidden.includes(e.repo)).map((e) => (
+        <RepoError
+          key={e.repo}
+          repo={e.repo}
+          message={e.message}
+          onRemove={handleHide(e.repo)}
+        />
+      ))}
+      {!loaded && loading && <Loading repo={first} />}
+      {loaded && !visible.length && (
+        <Empty
+          repo={first}
+          filters={filters}
+          url={`https://${status.account?.host ?? 'github.com'}/${first}`}
+          onClear={quick.involvesMe ? handleClearInvolves : undefined}
+        />
+      )}
+      {type !== 'issue' && prRows.length > 0 && (
+        <Section>
+          <SectionHead onClick={togglePr}>{prOpen ? '▾' : '▸'} pull requests · {prRows.length}</SectionHead>
+          {prOpen && prRows.map(rowFor)}
+          {prOpen && (
+            <Foot>
+              <a href={`https://${status.account?.host ?? 'github.com'}/${first}/pulls`} target="_blank" rel="noreferrer">all PRs on GitHub ↗</a>
+              {nextPage && <LinkButton onClick={handleNext}>load more</LinkButton>}
+            </Foot>
+          )}
+        </Section>
+      )}
+      {type !== 'pr' && issueRows.length > 0 && (
+        <Section>
+          <SectionHead onClick={toggleIssues}>{issueOpen ? '▾' : '▸'} issues · {issueRows.length}</SectionHead>
+          {issueOpen && shownIssues.map(rowFor)}
+          {issueOpen && issueRows.length > shownIssues.length && (
+            <Foot><LinkButton onClick={handleMore}>+ show {issueRows.length - shownIssues.length} more</LinkButton></Foot>
+          )}
+        </Section>
+      )}
+      <Drawer
+        open={!!selected}
+        onClose={handleCloseDetail}
+        width="min(720px, 100vw)"
+        destroyOnHidden
+        title={selected ?? ''}
+      >
+        {selected && (
+          <GithubDetail
+            ctx={ctx}
+            itemRef={selected}
+            pr={prs[selected]}
+            task={runs[selected]}
+            noTasks={noTasks}
+            onStart={handleStartRef}
+            onOpenTask={openTask}
+          />
+        )}
       </Drawer>
-    </Flex>
+      {target && targetItem && (
+        <TaskConfirm
+          item={targetItem}
+          kind={target.kind}
+          branch={isSummary(targetPr) ? targetPr.branch : undefined}
+          hostBranches={typeof ctx.startTask === 'function'}
+          onCancel={handleCancel}
+          onStart={handleConfirm}
+        />
+      )}
+    </Page>
   );
 };

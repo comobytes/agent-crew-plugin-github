@@ -10,6 +10,9 @@ var MAX_QUERY = 200;
 var MAX_PATCH = 2e4;
 var MAX_COMMENT_TEXT = 4e3;
 var MAX_AGENT_TEXT = 4e4;
+var MAX_CHECK_TEXT = 6e3;
+var clip = (s, n) => s.length > n ? `${s.slice(0, n)}
+\u2026 (truncated)` : s;
 var isRaw = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var str = (v) => typeof v === "string" ? v : "";
 var num = (v) => typeof v === "number" && Number.isFinite(v) ? v : 0;
@@ -70,6 +73,7 @@ var toLabel = (l) => {
   if (typeof l === "string") return { name: l, color: "" };
   return isRaw(l) && str(l.name) ? { name: str(l.name), color: /^[0-9a-f]{6}$/i.test(str(l.color)) ? str(l.color) : "" } : void 0;
 };
+var toLogins = (v) => Array.isArray(v) ? v.map((u) => isRaw(u) ? str(u.login) : "").filter(Boolean) : [];
 var fromRawItemToItem = (raw, repo) => {
   if (!isRaw(raw) || !num(raw.number) || typeof raw.title !== "string") throw unexpected("item");
   const isPr = isRaw(raw.pull_request) || isRaw(raw.head);
@@ -83,6 +87,9 @@ var fromRawItemToItem = (raw, repo) => {
     type: isPr ? "pr" : "issue",
     title: raw.title,
     author: isRaw(raw.user) ? str(raw.user.login) : "",
+    authorAvatar: isRaw(raw.user) ? toSafeUrl(raw.user.avatar_url) : "",
+    assignees: toLogins(raw.assignees),
+    reviewers: toLogins(raw.requested_reviewers),
     labels: (Array.isArray(raw.labels) ? raw.labels : []).map(toLabel).filter((l) => !!l),
     state,
     draft: raw.draft === true,
@@ -126,7 +133,18 @@ var fromRawChecksToChecks = (raw) => {
   if (!isRaw(raw) || !Array.isArray(raw.check_runs)) throw unexpected("checks");
   return raw.check_runs.map((c) => {
     if (!isRaw(c)) throw unexpected("check");
-    return { name: str(c.name), status: str(c.status), conclusion: str(c.conclusion) || null, url: toSafeUrl(c.html_url) };
+    const out = isRaw(c.output) ? c.output : {};
+    return {
+      name: str(c.name),
+      status: str(c.status),
+      conclusion: str(c.conclusion) || null,
+      url: toSafeUrl(c.html_url),
+      startedAt: str(c.started_at),
+      completedAt: str(c.completed_at),
+      title: clip(str(out.title), MAX_CHECK_TEXT),
+      summary: clip(str(out.summary), MAX_CHECK_TEXT),
+      text: clip(str(out.text), MAX_CHECK_TEXT)
+    };
   });
 };
 var fromRawPullToHead = (raw) => {
@@ -162,8 +180,17 @@ var toRemoteFromUrl = (url) => {
   return host && repo ? { host: host.toLowerCase(), repo: repo.toLowerCase() } : void 0;
 };
 var kind = (i) => i.type === "pr" ? "pull request" : "issue";
-var clip = (s, n) => s.length > n ? `${s.slice(0, n)}
-\u2026 (truncated)` : s;
+var toDraftFromItem = (item) => ({
+  title: `${item.repo}#${item.number}: ${item.title}`,
+  problem: [
+    `GitHub ${kind(item)} ${item.ref}: ${item.title}`,
+    ...item.url ? [item.url] : [],
+    "",
+    item.body.trim() || "(no description)",
+    ...item.comments ? ["", `${item.comments} comment${item.comments === 1 ? "" : "s"} on GitHub${item.url ? `: ${item.url}` : ""}`] : []
+  ].join("\n"),
+  link: { label: item.ref, url: item.url || void 0 }
+});
 var toTextFromItem = (item, comments, note) => {
   const head = [
     `${item.ref}: ${item.title}`,
@@ -181,6 +208,105 @@ ${clip(c.body.trim(), MAX_COMMENT_TEXT)}`);
   return clip([...head, ...rest].join("\n"), MAX_AGENT_TEXT);
 };
 var toLineFromItem = (i) => `${i.ref} [${i.type === "pr" ? "PR" : "issue"}${i.draft ? " draft" : ""}, ${i.state}] ${i.title}${i.author ? ` (@${i.author})` : ""}${i.labels.length ? ` {${i.labels.map((l) => l.name).join(", ")}}` : ""} ${i.url}`.trim();
+var fromRawPullToSummary = (raw) => {
+  if (!isRaw(raw)) throw unexpected("pull request");
+  const { sha, draft } = fromRawPullToHead(raw);
+  const head = raw.head;
+  const base = isRaw(raw.base) ? raw.base : {};
+  return {
+    sha,
+    draft,
+    branch: str(head.ref),
+    base: str(base.ref),
+    additions: num(raw.additions),
+    deletions: num(raw.deletions),
+    changedFiles: num(raw.changed_files),
+    comments: num(raw.comments),
+    reviewComments: num(raw.review_comments)
+  };
+};
+var toReviewFromReviews = (raw, author) => {
+  if (!Array.isArray(raw)) throw unexpected("reviews");
+  const latest = /* @__PURE__ */ new Map();
+  for (const r of raw) {
+    if (!isRaw(r)) continue;
+    const who = isRaw(r.user) ? str(r.user.login) : "";
+    const state = str(r.state).toUpperCase();
+    if (!who || who === author || !["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].includes(state)) continue;
+    if (state === "DISMISSED") latest.delete(who);
+    else latest.set(who, state);
+  }
+  const states = [...latest.values()];
+  if (states.includes("CHANGES_REQUESTED")) return "changes_requested";
+  return states.includes("APPROVED") ? "approved" : "review_required";
+};
+var toCountsFromChecks = (checks) => {
+  const failing = checks.filter((c) => c.status === "completed" && c.conclusion && FAILING.has(c.conclusion));
+  const running = checks.filter((c) => c.status !== "completed").length;
+  return {
+    total: checks.length,
+    failed: failing.length,
+    running,
+    passed: checks.length - failing.length - running,
+    failing: failing.map((c) => c.name)
+  };
+};
+var toRateFromHeaders = (h) => {
+  const limit = Number(h.get("x-ratelimit-limit"));
+  const remaining = Number(h.get("x-ratelimit-remaining"));
+  const reset = Number(h.get("x-ratelimit-reset"));
+  return h.get("x-ratelimit-remaining") !== null && Number.isFinite(limit) && Number.isFinite(remaining) && reset > 0 ? { limit, remaining, resetAt: reset * 1e3 } : void 0;
+};
+var fromRawUserToAccount = (raw, host) => {
+  if (!isRaw(raw) || !str(raw.login)) throw unexpected("user");
+  return { login: str(raw.login), avatar: toSafeUrl(raw.avatar_url), host };
+};
+var fromRawReviewCommentsToText = (raw) => {
+  if (!Array.isArray(raw)) throw unexpected("review comments");
+  return raw.filter(isRaw).map((c) => `${str(c.path)}${num(c.line) ? `:${num(c.line)}` : ""} (${isRaw(c.user) ? str(c.user.login) : "unknown"})
+${clip(str(c.body).trim(), MAX_COMMENT_TEXT)}`).join("\n\n");
+};
+var toTextFromChecks = (checks) => checks.filter((c) => c.status === "completed" && c.conclusion && FAILING.has(c.conclusion)).map((c) => [`## ${c.name}: ${c.conclusion}`, c.url, c.title, c.summary, c.text].filter(Boolean).join("\n")).join("\n\n");
+var TASK_TEXT = {
+  fix_checks: "Fix the failing checks of this pull request. Read the check output below, find the cause, fix it on the PR branch and make the checks pass.",
+  address_review: "Address the open review comments on this pull request. Work through each thread on the PR branch.",
+  review: "Review this pull request: read the diff and write a review report. Do not post anything to GitHub.",
+  continue: "Continue the work of this pull request on its branch.",
+  new: "Start a new task from this pull request, on a new branch.",
+  issue: "Work on this issue."
+};
+var toKindTitle = (kind2) => ({
+  fix_checks: "Fix checks",
+  address_review: "Address review",
+  review: "Review",
+  continue: "Continue",
+  new: "",
+  issue: ""
+})[kind2];
+var toDraftFromTask = (item, kind2, branch, parts) => {
+  const prefix = toKindTitle(kind2);
+  const onBranch = kind2 !== "new" && kind2 !== "issue" && !!branch;
+  const sections = [
+    ["Failing checks", parts.checks],
+    ["PR description", parts.body],
+    ["Review comments", parts.comments],
+    ["Diff", parts.diff]
+  ].filter(([, t]) => t?.trim()).map(([h, t]) => `## ${h}
+${t}`);
+  return {
+    title: `${prefix ? `${prefix}: ` : ""}${item.repo}#${item.number}: ${item.title}`,
+    problem: [
+      `${TASK_TEXT[kind2]}${onBranch ? ` Work on branch \`${branch}\` (check out the existing PR branch, do not create a new one).` : ""}`,
+      "",
+      `GitHub ${kind2 === "issue" ? "issue" : "pull request"} ${item.ref}: ${item.title}`,
+      ...item.url ? [item.url] : [],
+      "",
+      ...sections
+    ].join("\n").trim(),
+    link: { label: item.ref, url: item.url || void 0 },
+    ...onBranch ? { branch, existingBranch: true } : {}
+  };
+};
 
 // ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.cli.ts
 import { execFile } from "node:child_process";
@@ -211,6 +337,9 @@ var ALLOWED = [
   new RegExp(`^/repos/${SEG}/${SEG}/pulls$`),
   new RegExp(`^/repos/${SEG}/${SEG}/pulls/\\d+$`),
   new RegExp(`^/repos/${SEG}/${SEG}/pulls/\\d+/files$`),
+  new RegExp(`^/repos/${SEG}/${SEG}/pulls/\\d+/reviews$`),
+  new RegExp(`^/repos/${SEG}/${SEG}/pulls/\\d+/comments$`),
+  /^\/user$/,
   new RegExp(`^/repos/${SEG}/${SEG}/commits/[0-9a-fA-F]{7,64}/check-runs$`),
   /^\/search\/issues$/,
   /^\/rate_limit$/
@@ -283,7 +412,7 @@ var githubRepository = {
     } catch {
       throw new Error("Unexpected response from GitHub (not JSON). Is the API base URL right?");
     }
-    return { data, nextPage: toNextPageFromLink(res.headers.get("link")) };
+    return { data, nextPage: toNextPageFromLink(res.headers.get("link")), rate: toRateFromHeaders(res.headers) };
   },
   async text(conn, path, query, accept) {
     return (await get(conn, path, query, accept)).text();
@@ -303,6 +432,9 @@ var MAX_DIFF = 2e5;
 var CI_TTL_MS = 6e4;
 var CI_CACHE_MAX = 300;
 var REPO_CONCURRENCY = 4;
+var PR_CONCURRENCY = 4;
+var MAX_PR_BATCH = 40;
+var ACCOUNT_TTL_MS = 10 * 6e4;
 async function mapLimit(items, limit, fn) {
   const out = new Array(items.length);
   let next = 0;
@@ -315,8 +447,21 @@ async function mapLimit(items, limit, fn) {
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return out;
 }
-function createGithubService(repo, getSettings, now = Date.now, cliToken = async () => void 0, getMethod = () => void 0) {
+function createGithubService(rawRepo, getSettings, now = Date.now, cliToken = async () => void 0, getMethod = () => void 0) {
   const ciCache = /* @__PURE__ */ new Map();
+  const prCache = /* @__PURE__ */ new Map();
+  let rate;
+  let syncedAt;
+  let account;
+  const repo = {
+    json: async (c, path, query) => {
+      const res = await rawRepo.json(c, path, query);
+      if (res.rate) rate = res.rate;
+      syncedAt = now();
+      return res;
+    },
+    text: (c, path, query, accept) => rawRepo.text(c, path, query, accept)
+  };
   const NO_TOKEN_OF = { key: NO_KEY, cli: NO_CLI, mcp: NO_TOKEN, none: NO_TOKEN };
   const tokenFor = async (baseUrl) => {
     const method = getMethod();
@@ -369,7 +514,42 @@ function createGithubService(repo, getSettings, now = Date.now, cliToken = async
     ciCache.set(key, { at: now(), value });
     return value;
   };
-  return {
+  const accountOf = async () => {
+    const host = toWebHostFromBase(toBaseUrlFromInput(getSettings().baseUrl));
+    if (account && account.host === host && now() - account.at < ACCOUNT_TTL_MS) return account.value;
+    try {
+      const value = fromRawUserToAccount((await repo.json(await conn(), "/user")).data, host);
+      account = { host, at: now(), value };
+      return value;
+    } catch {
+      return void 0;
+    }
+  };
+  const prSummary = async (r) => {
+    const c = await conn();
+    const key = `${c.baseUrl}|${toStringFromRef(r).toLowerCase()}`;
+    const hit = prCache.get(key);
+    if (hit && now() - hit.at < CI_TTL_MS) return hit.value;
+    const pull = (await repo.json(c, `${base(r)}/pulls/${r.number}`)).data;
+    const info = fromRawPullToSummary(pull);
+    const author = String(pull.user?.login ?? "");
+    const [runs, reviews] = await Promise.all([
+      pages(c, `${base(r)}/commits/${info.sha}/check-runs`, {}, MAX_CHECK_PAGES, fromRawChecksToChecks),
+      repo.json(c, `${base(r)}/pulls/${r.number}/reviews`, { per_page: 100 }).then((x) => toReviewFromReviews(x.data, author))
+    ]);
+    const value = {
+      ref: toStringFromRef(r),
+      ...info,
+      ci: toCiFromChecks(runs.all),
+      checks: toCountsFromChecks(runs.all),
+      review: reviews
+    };
+    if (prCache.size >= CI_CACHE_MAX) prCache.clear();
+    prCache.set(key, { at: now(), value });
+    ciCache.set(key, { at: now(), value: { ci: value.ci, checks: runs.all, draft: info.draft, truncated: runs.truncated } });
+    return value;
+  };
+  const self = {
     /** Never throws: a problem with the setup is reported in `error` so the tab can explain it. */
     async status() {
       let repos = [];
@@ -384,7 +564,7 @@ function createGithubService(repo, getSettings, now = Date.now, cliToken = async
       } catch (e) {
         return { configured: false, error: e.message, repos };
       }
-      return { configured: true, repos };
+      return { configured: true, repos, account: await accountOf(), rate, syncedAt };
     },
     /**
      * Open issues and PRs of the configured repositories (or one of them). A repository that fails is reported in
@@ -395,11 +575,13 @@ function createGithubService(repo, getSettings, now = Date.now, cliToken = async
       const configured = configuredRepos();
       let targets = configured;
       if (o.repo) {
-        const wanted = toRepoFromInput(o.repo);
-        if (!wanted) throw new Error(`"${o.repo}" is not a repository (owner/repo)`);
-        const known = configured.find((r) => r.toLowerCase() === wanted.toLowerCase());
-        if (!known && !anyRepo) throw new Error(`${wanted} is not in the repository list of the GitHub plugin settings`);
-        targets = [known ?? wanted];
+        targets = o.repo.split(",").map((part) => {
+          const wanted = toRepoFromInput(part);
+          if (!wanted) throw new Error(`"${part}" is not a repository (owner/repo)`);
+          const known = configured.find((r) => r.toLowerCase() === wanted.toLowerCase());
+          if (!known && !anyRepo) throw new Error(`${wanted} is not in the repository list of the GitHub plugin settings`);
+          return known ?? wanted;
+        });
       }
       if (!targets.length) throw new Error("No repositories are set. Add owner/repo values in Settings \u2192 Plugins \u2192 GitHub.");
       const type = o.type ?? "all";
@@ -423,7 +605,7 @@ function createGithubService(repo, getSettings, now = Date.now, cliToken = async
         }
       }
       items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-      return { items, errors, nextPage: more && page < MAX_LIST_PAGE ? page + 1 : void 0 };
+      return { items, errors, nextPage: more && page < MAX_LIST_PAGE ? page + 1 : void 0, rate };
     },
     /** The item with its body and comments. A failure to load comments is reported without losing the item. */
     async item(input) {
@@ -448,6 +630,52 @@ function createGithubService(repo, getSettings, now = Date.now, cliToken = async
       return { files: fs2.all, truncated: fs2.truncated };
     },
     checks,
+    /** Summaries for a batch of PR rows, a few at a time. A PR that fails reports its own error. */
+    async prs(refs) {
+      const parsed = refs.slice(0, MAX_PR_BATCH).map((x) => refOf(x));
+      const out = {};
+      await mapLimit(parsed, PR_CONCURRENCY, async (r) => {
+        try {
+          out[toStringFromRef(r)] = await prSummary(r);
+        } catch (e) {
+          out[toStringFromRef(r)] = { error: e.message };
+        }
+      });
+      return { prs: out, rate };
+    },
+    /** What a PR task is built from: the item, its branch and the context parts the user switched on. */
+    async taskContext(input, kind2, want) {
+      const r = refOf(input);
+      const c = await conn();
+      const { item, comments } = await self.item(input);
+      const isPr = item.type === "pr";
+      const pr = isPr ? await prSummary(r) : void 0;
+      const parts = {};
+      const notes = [];
+      const attempt = async (what, fn) => {
+        try {
+          await fn();
+        } catch (e) {
+          notes.push(`${what}: ${e.message}`);
+        }
+      };
+      if (isPr && want.checks) await attempt("check output", async () => {
+        parts.checks = toTextFromChecks((await checks(input)).checks);
+      });
+      if (want.body) parts.body = item.body.trim();
+      if (isPr && want.diff) await attempt("diff", async () => {
+        parts.diff = await self.diff(input);
+      });
+      if (want.comments) {
+        const conversation = comments.map((x) => `${x.author || "unknown"}: ${x.body.trim()}`).join("\n\n");
+        let inline = "";
+        if (isPr) await attempt("review comments", async () => {
+          inline = fromRawReviewCommentsToText((await pages(c, `${base(r)}/pulls/${r.number}/comments`, {}, MAX_COMMENT_PAGES, (d) => Array.isArray(d) ? d : [])).all);
+        });
+        parts.comments = [inline, conversation].filter(Boolean).join("\n\n");
+      }
+      return { item, branch: pr?.branch, parts, notes };
+    },
     /** The unified diff of a PR as text, cut at a size an agent can read. */
     async diff(input) {
       const c = await conn();
@@ -479,6 +707,7 @@ function createGithubService(repo, getSettings, now = Date.now, cliToken = async
     },
     webHost: () => toWebHostFromBase(toBaseUrlFromInput(getSettings().baseUrl))
   };
+  return self;
 }
 
 // ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/repoMatch.ts
@@ -504,6 +733,21 @@ var toTypeFromInput = (v) => v === "issue" || v === "pr" ? v : "all";
 var toQueryString = (v) => v === void 0 || v === null || v === "" ? void 0 : String(v);
 var activeMethod = () => void 0;
 var activeSettings = () => ({});
+var ACTIVE_RUN = /* @__PURE__ */ new Set(["running", "awaiting_approval", "needs_attention", "waiting_input"]);
+var TASK_KINDS = ["fix_checks", "address_review", "review", "continue", "new", "issue"];
+var REF_LABEL = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#\d+$/;
+var toLinkFromRun = (r) => ({ id: r.id, title: r.title, status: r.status, active: ACTIVE_RUN.has(r.status) });
+var better = (a, b) => a?.active && !b.active ? a : b;
+var toBodyFromInput = (v) => {
+  const b = typeof v === "object" && v !== null ? v : {};
+  const kind2 = TASK_KINDS.find((k) => k === b.kind);
+  if (!kind2) throw new Error("Unknown task kind");
+  const c = typeof b.context === "object" && b.context !== null ? b.context : {};
+  const flag = (x) => x === true;
+  const context = { checks: flag(c.checks), body: flag(c.body), diff: flag(c.diff), comments: flag(c.comments) };
+  const afterFinish = b.afterFinish === "push" ? "push" : "local";
+  return { ref: String(b.ref ?? ""), kind: kind2, context, afterFinish };
+};
 var createPlugin = (cliToken) => definePlugin({
   setup(ctx) {
     activeMethod = () => ctx.auth.method();
@@ -514,7 +758,45 @@ var createPlugin = (cliToken) => definePlugin({
       type: toTypeFromInput(req.query.get("type")),
       q: toQueryString(req.query.get("q")),
       page: Number(req.query.get("page")) || 1
-    })).get("/item", (req) => github.item(req.query.get("ref"))).get("/item/files", (req) => github.files(req.query.get("ref"))).get("/item/checks", (req) => github.checks(req.query.get("ref"))).get("/match", async (req) => {
+    })).get("/item", (req) => github.item(req.query.get("ref"))).get("/item/files", (req) => github.files(req.query.get("ref"))).get("/item/checks", (req) => github.checks(req.query.get("ref"))).get("/prs", async (req) => {
+      const r = await github.prs(String(req.query.get("refs") ?? "").split(",").filter(Boolean));
+      const runs = ctx.runs.list();
+      for (const [ref, s] of Object.entries(r.prs)) {
+        if ("error" in s) continue;
+        const mine = s;
+        let link;
+        for (const run2 of runs) {
+          const [repoName, num2] = ref.toLowerCase().split("#");
+          const byUrl = !!run2.prUrl && run2.prUrl.toLowerCase().includes(`/${repoName}/pull/${num2}`);
+          if (byUrl || !!mine.branch && run2.branch === mine.branch) link = better(link, toLinkFromRun(run2));
+        }
+        if (link) mine.task = link;
+      }
+      return r;
+    }).get("/runs", () => {
+      const byRef = {};
+      for (const run2 of ctx.runs.list()) {
+        for (const l of run2.links ?? []) if (REF_LABEL.test(l.label)) byRef[l.label] = better(byRef[l.label], toLinkFromRun(run2));
+      }
+      return { byRef };
+    }).post("/task", async (req) => {
+      const t = toBodyFromInput(req.body);
+      if (t.kind === "issue") {
+        const { item } = await github.item(t.ref);
+        const match2 = await findLocalRepo(ctx.runs.list().map((r) => r.repoPath), item.repo, github.webHost());
+        return { repo: item.repo, localMatches: match2.matches, draft: { ...toDraftFromItem(item), ...match2.repoPath ? { repoPath: match2.repoPath } : {} } };
+      }
+      const c = await github.taskContext(t.ref, t.kind, t.context ?? {});
+      const match = await findLocalRepo(ctx.runs.list().map((r) => r.repoPath), c.item.repo, github.webHost());
+      const draft = toDraftFromTask(c.item, t.kind, c.branch, c.parts);
+      const onBranch = !!draft.branch;
+      return {
+        repo: c.item.repo,
+        localMatches: match.matches,
+        note: c.notes.length ? c.notes.join("; ") : void 0,
+        draft: { ...draft, ...match.repoPath ? { repoPath: match.repoPath } : {}, ...onBranch ? { afterFinish: t.afterFinish } : {} }
+      };
+    }).get("/match", async (req) => {
       const repo = toRepoFromInput(req.query.get("repo"));
       if (!repo) throw new Error("Not a repository (owner/repo)");
       return findLocalRepo(ctx.runs.list().map((r) => r.repoPath), repo, github.webHost());

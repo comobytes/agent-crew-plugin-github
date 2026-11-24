@@ -1,4 +1,5 @@
 import {
+  fromRawReviewCommentsToText, fromRawPullToSummary, fromRawUserToAccount, toCountsFromChecks, toReviewFromReviews, toTextFromChecks,
   fromRawChecksToChecks, fromRawItemToItem, fromRawListToComments, fromRawListToFiles, fromRawListToItems, fromRawPullToHead,
   fromRawSearchToItems, toBaseUrlFromInput, toCiFromChecks, toRefFromInput, toRepoFromInput, toReposFromSetting, toSearchTextFromInput,
   toStringFromRef, toWebHostFromBase,
@@ -6,7 +7,8 @@ import {
 import type { CliToken } from './github.cli.js';
 import type { GithubConn, GithubRepository } from './github.repository.js';
 import type {
-  GhChecksResult, GhFilesResult, GhFilterType, GhItem, GhItemResult, GhListResult, GhRef, GhStatus,
+  GhAccount, GhChecksResult, GhFilesResult, GhFilterType, GhItem, GhItemResult, GhListResult, GhPrSummary, GhPrsResult, GhRate, GhRef,
+  GhStatus, GhTaskContext, GhTaskKind,
 } from './github.types.js';
 
 const NO_TOKEN = 'Set your GitHub token in Settings → Plugins → GitHub, or log in with the GitHub CLI: gh auth login.';
@@ -23,6 +25,9 @@ const MAX_DIFF = 200_000;
 const CI_TTL_MS = 60_000;
 const CI_CACHE_MAX = 300;
 const REPO_CONCURRENCY = 4;
+const PR_CONCURRENCY = 4;
+const MAX_PR_BATCH = 40;
+const ACCOUNT_TTL_MS = 10 * 60_000;
 
 type Settings = Record<string, string | number | boolean | undefined>;
 export type AuthCheck = { state: 'ok' | 'warn' | 'error' | 'off'; title: string; detail?: string; host?: string; reason?: 'ok' | 'not-installed' | 'not-signed-in' | 'not-set' | 'rejected' | 'not-configured' | 'error' };
@@ -43,11 +48,25 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
  * Without a picked method (older host) a token in the settings wins and the `gh` login is the fallback.
  */
 export function createGithubService(
-  repo: GithubRepository, getSettings: () => Settings, now: () => number = Date.now,
+  rawRepo: GithubRepository, getSettings: () => Settings, now: () => number = Date.now,
   cliToken: CliToken = async () => undefined,
   getMethod: AuthMethod = () => undefined,
 ) {
   const ciCache = new Map<string, { at: number; value: GhChecksResult }>();
+  const prCache = new Map<string, { at: number; value: Omit<GhPrSummary, 'task'> }>();
+  let rate: GhRate | undefined;
+  let syncedAt: number | undefined;
+  let account: { host: string; at: number; value: GhAccount } | undefined;
+  /** Every answer carries the rate limit headers; the last one seen is what the header of the tab shows. */
+  const repo: GithubRepository = {
+    json: async (c, path, query) => {
+      const res = await rawRepo.json(c, path, query);
+      if (res.rate) rate = res.rate;
+      syncedAt = now();
+      return res;
+    },
+    text: (c, path, query, accept) => rawRepo.text(c, path, query, accept),
+  };
 
   const NO_TOKEN_OF = { key: NO_KEY, cli: NO_CLI, mcp: NO_TOKEN, none: NO_TOKEN };
   const tokenFor = async (baseUrl: string): Promise<string | undefined> => {
@@ -109,7 +128,40 @@ export function createGithubService(
     return value;
   };
 
-  return {
+  /** Who the token is. Best effort: a token that cannot read /user still lists. Cached, since it rarely changes. */
+  const accountOf = async (): Promise<GhAccount | undefined> => {
+    const host = toWebHostFromBase(toBaseUrlFromInput(getSettings().baseUrl));
+    if (account && account.host === host && now() - account.at < ACCOUNT_TTL_MS) return account.value;
+    try {
+      const value = fromRawUserToAccount((await repo.json(await conn(), '/user')).data, host);
+      account = { host, at: now(), value };
+      return value;
+    } catch { return undefined; }
+  };
+
+  /** One PR for a row: branch, size, checks and review. Cached for a minute; the checks come from the same cache as the detail. */
+  const prSummary = async (r: GhRef): Promise<Omit<GhPrSummary, 'task'>> => {
+    const c = await conn();
+    const key = `${c.baseUrl}|${toStringFromRef(r).toLowerCase()}`;
+    const hit = prCache.get(key);
+    if (hit && now() - hit.at < CI_TTL_MS) return hit.value;
+    const pull = (await repo.json(c, `${base(r)}/pulls/${r.number}`)).data;
+    const info = fromRawPullToSummary(pull);
+    const author = String(((pull as { user?: { login?: unknown } }).user?.login) ?? '');
+    const [runs, reviews] = await Promise.all([
+      pages(c, `${base(r)}/commits/${info.sha}/check-runs`, {}, MAX_CHECK_PAGES, fromRawChecksToChecks),
+      repo.json(c, `${base(r)}/pulls/${r.number}/reviews`, { per_page: 100 }).then((x) => toReviewFromReviews(x.data, author)),
+    ]);
+    const value = {
+      ref: toStringFromRef(r), ...info, ci: toCiFromChecks(runs.all), checks: toCountsFromChecks(runs.all), review: reviews,
+    };
+    if (prCache.size >= CI_CACHE_MAX) prCache.clear();
+    prCache.set(key, { at: now(), value });
+    ciCache.set(key, { at: now(), value: { ci: value.ci, checks: runs.all, draft: info.draft, truncated: runs.truncated } });
+    return value;
+  };
+
+  const self = {
     /** Never throws: a problem with the setup is reported in `error` so the tab can explain it. */
     async status(): Promise<GhStatus> {
       let repos: string[] = [];
@@ -118,7 +170,7 @@ export function createGithubService(
         toBaseUrlFromInput(getSettings().baseUrl);
       } catch (e) { return { configured: false, error: (e as Error).message, repos: [] }; }
       try { await conn(); } catch (e) { return { configured: false, error: (e as Error).message, repos }; }
-      return { configured: true, repos };
+      return { configured: true, repos, account: await accountOf(), rate, syncedAt };
     },
 
     /**
@@ -130,11 +182,13 @@ export function createGithubService(
       const configured = configuredRepos();
       let targets = configured;
       if (o.repo) {
-        const wanted = toRepoFromInput(o.repo);
-        if (!wanted) throw new Error(`"${o.repo}" is not a repository (owner/repo)`);
-        const known = configured.find((r) => r.toLowerCase() === wanted.toLowerCase());
-        if (!known && !anyRepo) throw new Error(`${wanted} is not in the repository list of the GitHub plugin settings`);
-        targets = [known ?? wanted];
+        targets = o.repo.split(',').map((part) => {
+          const wanted = toRepoFromInput(part);
+          if (!wanted) throw new Error(`"${part}" is not a repository (owner/repo)`);
+          const known = configured.find((r) => r.toLowerCase() === wanted.toLowerCase());
+          if (!known && !anyRepo) throw new Error(`${wanted} is not in the repository list of the GitHub plugin settings`);
+          return known ?? wanted;
+        });
       }
       if (!targets.length) throw new Error('No repositories are set. Add owner/repo values in Settings → Plugins → GitHub.');
       const type = o.type ?? 'all';
@@ -151,7 +205,7 @@ export function createGithubService(
         else { items.push(...r.items); more ||= r.next; }
       }
       items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-      return { items, errors, nextPage: more && page < MAX_LIST_PAGE ? page + 1 : undefined };
+      return { items, errors, nextPage: more && page < MAX_LIST_PAGE ? page + 1 : undefined, rate };
     },
 
     /** The item with its body and comments. A failure to load comments is reported without losing the item. */
@@ -179,6 +233,38 @@ export function createGithubService(
     },
 
     checks,
+
+    /** Summaries for a batch of PR rows, a few at a time. A PR that fails reports its own error. */
+    async prs(refs: unknown[]): Promise<GhPrsResult> {
+      const parsed = refs.slice(0, MAX_PR_BATCH).map((x) => refOf(x));
+      const out: GhPrsResult['prs'] = {};
+      await mapLimit(parsed, PR_CONCURRENCY, async (r) => {
+        try { out[toStringFromRef(r)] = await prSummary(r); } catch (e) { out[toStringFromRef(r)] = { error: (e as Error).message }; }
+      });
+      return { prs: out, rate };
+    },
+
+    /** What a PR task is built from: the item, its branch and the context parts the user switched on. */
+    async taskContext(input: unknown, kind: GhTaskKind, want: Partial<GhTaskContext>) {
+      const r = refOf(input);
+      const c = await conn();
+      const { item, comments } = await self.item(input);
+      const isPr = item.type === 'pr';
+      const pr = isPr ? await prSummary(r) : undefined;
+      const parts: { checks?: string; body?: string; diff?: string; comments?: string } = {};
+      const notes: string[] = [];
+      const attempt = async (what: string, fn: () => Promise<void>) => { try { await fn(); } catch (e) { notes.push(`${what}: ${(e as Error).message}`); } };
+      if (isPr && want.checks) await attempt('check output', async () => { parts.checks = toTextFromChecks((await checks(input)).checks); });
+      if (want.body) parts.body = item.body.trim();
+      if (isPr && want.diff) await attempt('diff', async () => { parts.diff = await self.diff(input); });
+      if (want.comments) {
+        const conversation = comments.map((x) => `${x.author || 'unknown'}: ${x.body.trim()}`).join('\n\n');
+        let inline = '';
+        if (isPr) await attempt('review comments', async () => { inline = fromRawReviewCommentsToText((await pages(c, `${base(r)}/pulls/${r.number}/comments`, {}, MAX_COMMENT_PAGES, (d) => (Array.isArray(d) ? d : []))).all); });
+        parts.comments = [inline, conversation].filter(Boolean).join('\n\n');
+      }
+      return { item, branch: pr?.branch, parts, notes };
+    },
 
     /** The unified diff of a PR as text, cut at a size an agent can read. */
     async diff(input: unknown): Promise<string> {
@@ -208,5 +294,6 @@ export function createGithubService(
 
     webHost: () => toWebHostFromBase(toBaseUrlFromInput(getSettings().baseUrl)),
   };
+  return self;
 }
 export type GithubService = ReturnType<typeof createGithubService>;

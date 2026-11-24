@@ -1,9 +1,13 @@
 import { definePlugin } from '@agent-crew/plugin-sdk';
-import { toBaseUrlFromInput, toLineFromItem, toRepoFromInput, toReposFromSetting, toTextFromItem, toWebHostFromBase } from './github.mappers.js';
+import {
+  toBaseUrlFromInput, toDraftFromItem, toDraftFromTask, toLineFromItem, toRepoFromInput, toReposFromSetting, toTextFromItem, toWebHostFromBase,
+} from './github.mappers.js';
 import { ghCliToken, type CliToken } from './github.cli.js';
 import { githubRepository } from './github.repository.js';
 import { createGithubService, type AuthMethod } from './github.service.js';
-import type { GhFilterType, GhMatchResult } from './github.types.js';
+import type {
+  GhAfterFinish, GhFilterType, GhMatchResult, GhPrSummary, GhPrsResult, GhRunsResult, GhTaskContext, GhTaskKind, GhTaskLink, GhTaskRequest, GhTaskResult,
+} from './github.types.js';
 import { findLocalRepo } from './repoMatch.js';
 
 const toTypeFromInput = (v: unknown): GhFilterType => (v === 'issue' || v === 'pr' ? v : 'all');
@@ -11,6 +15,26 @@ const toQueryString = (v: unknown): string | undefined => (v === undefined || v 
 
 let activeMethod: AuthMethod = () => undefined;
 let activeSettings: () => Record<string, string | number | boolean | undefined> = () => ({});
+
+const ACTIVE_RUN = new Set(['running', 'awaiting_approval', 'needs_attention', 'waiting_input']);
+const TASK_KINDS: GhTaskKind[] = ['fix_checks', 'address_review', 'review', 'continue', 'new', 'issue'];
+const REF_LABEL = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#\d+$/;
+
+type RunLike = { id: string; title: string; status: string; branch?: string; prUrl?: string; links: { label: string; url?: string }[] };
+const toLinkFromRun = (r: RunLike): GhTaskLink => ({ id: r.id, title: r.title, status: r.status, active: ACTIVE_RUN.has(r.status) });
+/** An active task wins over a finished one; among equals the later run in the list. */
+const better = (a: GhTaskLink | undefined, b: GhTaskLink): GhTaskLink => (a?.active && !b.active ? a : b);
+
+const toBodyFromInput = (v: unknown): GhTaskRequest => {
+  const b = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
+  const kind = TASK_KINDS.find((k) => k === b.kind);
+  if (!kind) throw new Error('Unknown task kind');
+  const c = (typeof b.context === 'object' && b.context !== null ? b.context : {}) as Record<string, unknown>;
+  const flag = (x: unknown) => x === true;
+  const context: Partial<GhTaskContext> = { checks: flag(c.checks), body: flag(c.body), diff: flag(c.diff), comments: flag(c.comments) };
+  const afterFinish: GhAfterFinish = b.afterFinish === 'push' ? 'push' : 'local';
+  return { ref: String(b.ref ?? ''), kind, context, afterFinish };
+};
 
 export const createPlugin = (cliToken: CliToken) => definePlugin({
   setup(ctx) {
@@ -27,6 +51,45 @@ export const createPlugin = (cliToken: CliToken) => definePlugin({
       .get('/item', (req) => github.item(req.query.get('ref')))
       .get('/item/files', (req) => github.files(req.query.get('ref')))
       .get('/item/checks', (req) => github.checks(req.query.get('ref')))
+      .get('/prs', async (req): Promise<GhPrsResult> => {
+        const r = await github.prs(String(req.query.get('refs') ?? '').split(',').filter(Boolean));
+        const runs = ctx.runs.list() as RunLike[];
+        for (const [ref, s] of Object.entries(r.prs)) {
+          if ('error' in s) continue;
+          const mine: GhPrSummary = s;
+          let link: GhTaskLink | undefined;
+          for (const run of runs) {
+            const [repoName, num] = ref.toLowerCase().split('#');
+            const byUrl = !!run.prUrl && run.prUrl.toLowerCase().includes(`/${repoName}/pull/${num}`);
+            if (byUrl || (!!mine.branch && run.branch === mine.branch)) link = better(link, toLinkFromRun(run));
+          }
+          if (link) mine.task = link;
+        }
+        return r;
+      })
+      .get('/runs', (): GhRunsResult => {
+        const byRef: Record<string, GhTaskLink> = {};
+        for (const run of ctx.runs.list() as RunLike[]) {
+          for (const l of run.links ?? []) if (REF_LABEL.test(l.label)) byRef[l.label] = better(byRef[l.label], toLinkFromRun(run));
+        }
+        return { byRef };
+      })
+      .post('/task', async (req): Promise<GhTaskResult> => {
+        const t = toBodyFromInput(req.body);
+        if (t.kind === 'issue') {
+          const { item } = await github.item(t.ref);
+          const match = await findLocalRepo(ctx.runs.list().map((r) => r.repoPath), item.repo, github.webHost());
+          return { repo: item.repo, localMatches: match.matches, draft: { ...toDraftFromItem(item), ...(match.repoPath ? { repoPath: match.repoPath } : {}) } };
+        }
+        const c = await github.taskContext(t.ref, t.kind, t.context ?? {});
+        const match = await findLocalRepo(ctx.runs.list().map((r) => r.repoPath), c.item.repo, github.webHost());
+        const draft = toDraftFromTask(c.item, t.kind, c.branch, c.parts);
+        const onBranch = !!draft.branch;
+        return {
+          repo: c.item.repo, localMatches: match.matches, note: c.notes.length ? c.notes.join('; ') : undefined,
+          draft: { ...draft, ...(match.repoPath ? { repoPath: match.repoPath } : {}), ...(onBranch ? { afterFinish: t.afterFinish } : {}) },
+        };
+      })
       .get('/match', async (req): Promise<GhMatchResult> => {
         const repo = toRepoFromInput(req.query.get('repo'));
         if (!repo) throw new Error('Not a repository (owner/repo)');
