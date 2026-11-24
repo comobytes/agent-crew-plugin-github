@@ -3,7 +3,9 @@ import type { PluginAgentTool, PluginContext, PluginDefinition, PluginHandler } 
 type Settings = Record<string, string | number | boolean | undefined>;
 
 /** Runs a plugin's `setup` against a recording context and exposes its routes and agent tools. */
-export function setupPlugin(def: PluginDefinition, settings: Settings = {}, runPaths: string[] = []) {
+export type RunStub = { id?: string; title?: string; status?: string; repoPath?: string; branch?: string; prUrl?: string; links?: { label: string; url?: string }[] };
+
+export function setupPlugin(def: PluginDefinition, settings: Settings = {}, runs: (string | RunStub)[] = []) {
   const routes: Record<string, PluginHandler> = {};
   const tools: Record<string, PluginAgentTool> = {};
   const router = {
@@ -15,12 +17,13 @@ export function setupPlugin(def: PluginDefinition, settings: Settings = {}, runP
   const ctx = {
     id: 'github', router, settings: { get: () => settings }, emit: () => {},
     log: { info: () => {}, warn: () => {}, error: () => {} },
-    runs: { list: () => runPaths.map((repoPath) => ({ repoPath })) },
+    runs: { list: () => runs.map((r, i) => ({ id: `run${i}`, title: `Run ${i}`, status: 'done', links: [], ...(typeof r === 'string' ? { repoPath: r } : r) })) },
     agentTools: { add: (...ts: PluginAgentTool[]) => { for (const t of ts) tools[t.name] = t; } },
   } as unknown as PluginContext;
   def.setup(ctx);
   const call = (route: string, query = '') => routes[route]({ params: {}, query: new URLSearchParams(query), body: {} });
-  return { routes, tools, call };
+  const post = (route: string, body: unknown) => routes[route]({ params: {}, query: new URLSearchParams(), body });
+  return { routes, tools, call, post };
 }
 
 export type Reply = { status?: number; body?: unknown; text?: string; headers?: Record<string, string> };
