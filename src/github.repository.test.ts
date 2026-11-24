@@ -25,7 +25,7 @@ test('a request is a GET with the token, the API version and no redirects', asyn
 
 test('only the known read endpoints are requested', async () => {
   const calls = stubGithub(() => ({ body: [] }));
-  for (const path of ['/repos/a/b/issues/1/labels', '/repos/a/b/pulls/1/merge', '/user', '/repos/../../admin/issues', '/repos/a/b/issues/x']) {
+  for (const path of ['/repos/a/b/issues/1/labels', '/repos/a/b/pulls/1/merge', '/user/emails', '/repos/a/b/pulls/1/reviews/2/dismissals', '/repos/../../admin/issues', '/repos/a/b/issues/x']) {
     await assert.rejects(githubRepository.json(conn, path), /Refusing to request/);
   }
   assert.equal(calls.length, 0);

@@ -57,7 +57,7 @@ test('an item maps from an issue, a PR in /issues, a merged PR and a /pulls entr
 });
 
 test('CI rolls up failing over pending over passing, and skipped/neutral count as passing', () => {
-  const c = (status: string, conclusion: string | null) => ({ name: 'n', status, conclusion, url: '' });
+  const c = (status: string, conclusion: string | null) => ({ name: 'n', status, conclusion, url: '', startedAt: '', completedAt: '', title: '', summary: '', text: '' });
   assert.equal(toCiFromChecks([]), 'none');
   assert.equal(toCiFromChecks([c('completed', 'success'), c('completed', 'skipped'), c('completed', 'neutral')]), 'passing');
   assert.equal(toCiFromChecks([c('completed', 'success'), c('in_progress', null)]), 'pending');

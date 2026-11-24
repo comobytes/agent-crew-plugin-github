@@ -4,8 +4,12 @@ Browse open GitHub issues and pull requests in Agent Crew, start a task from one
 
 ## What it adds
 
-- **Tab:** open issues and PRs of your repositories with title, `owner/repo#n`, author, labels, state (including draft), CI status for PRs and a link to GitHub. Filter by repository, type (issue or PR) and search text. **Load more** pages through long lists.
-- **Detail view:** click a row for the description and comments. A PR also shows the changed files (with patches) and its check runs. A section that fails shows its own error; the rest still shows.
+- **Tab:** built around what needs doing. The header shows the account, the API rate limit left (`x-ratelimit-*`) and the synced time. The toolbar has a repo picker (several repos), an **all · PRs · issues** switch with counts, search (`/` focuses it) and the quick filters **involves me** (on by default), **review requested** and **opened by agent-crew**.
+  - **Pull requests:** each row shows draft/open state, labels, `branch → base`, checks (`✓ 5/5`, `✕ test failing`, `● running`), review state (approved / changes requested / review required), +/− and files, comments and age. A cyan **⚙ from task** appears when an Agent Crew run opened the PR (matched by PR link or `agent/<slug>` branch).
+  - **Issues:** title, labels, number, author, comments and age.
+  - **▶ task** on every row. On a PR it is a split button whose first entry follows the PR's state (fix failing checks, address review comments, otherwise review); the menu also has *continue on this branch* and *new task from the PR*. While a task for the item runs, the row shows **● task running**; this is read from the host's runs, so it survives a reload.
+- **Detail view:** click a row. The primary button follows the PR state, with a hint line. Tabs: **checks** (status, duration, failing output, details link), **files** (path, +/−, patch), **conversation** and **body**. A section that fails shows its own error; the rest still shows.
+- **Task confirm (PR tasks):** the branch (the PR branch, not a new one), *push to the PR* or *keep local*, and the context the agent gets: check output, PR body, diff, comments (conversation and inline review comments). The plugin stays read-only; pushing goes through Agent Crew's Push.
 - **New Task:** "Start from a GitHub issue or PR". Pick one, or paste `owner/repo#123` or the issue / PR link. It fills the title, description and link, and looks for a local checkout of the repository among the folders earlier runs used. If exactly one checkout has that repository as its `origin`, its path is sent in the draft as `repoPath`; otherwise the dialog says "No local match for owner/repo. Choose the repository below".
 - **Agent tools** (agents must be allowed in Settings → Plugins): `github_search`, `github_get_item` (item with comments) and `github_get_pr_diff`.
 
@@ -26,6 +30,9 @@ Install the [GitHub CLI](https://cli.github.com) and run `gh auth login`. With t
 A fine-grained token with read access to **Issues**, **Pull requests**, **Contents** and **Checks** is enough (Metadata is added automatically). Fine-grained tokens cover one owner: for repositories of several owners use a classic token with the `repo` scope. Repositories the token cannot see answer "not found".
 
 ## Limits
+- The review state is derived from the PR's reviews (latest decision per reviewer). GitHub's own `reviewDecision` also depends on branch protection, which a read-only token cannot see.
+- *Involves me* uses author, assignee and requested reviewer. Mentions and comments are not seen by the list endpoints.
+- The not-set-up screen lists what to fill in, but settings are saved in Settings → Plugins → GitHub; a plugin cannot write them.
 
 - Search (a text query) uses GitHub's search API: about 30 requests a minute, at most 1,000 results.
 - CI uses check runs. Legacy commit statuses are not included, so such a PR may show "No checks".
@@ -55,5 +62,7 @@ git push origin main
 Then Settings → Plugins → **Install from Git** → the repository URL (branch `main`). The plugin starts disabled; turn it on. If `gh auth login` is done there is nothing else to fill in; otherwise add a token. Push again after each release; **Update** in Agent Crew pulls it. If this folder ever becomes a subfolder of a larger repository, publish it with `git subtree split --prefix=<folder> -b plugin/github` instead.
 
 ## Host follow-up
+
+Starting a task on an existing PR branch needs the host. The plugin sends `{ title, problem, link, repoPath, branch, existingBranch: true, afterFinish: 'push' | 'local' }`. It calls `ctx.startTask(draft)` when the host has it and `ctx.newTask(draft)` otherwise; an older host ignores `branch`, `existingBranch` and `afterFinish`, so the problem text names the branch and the confirm step says so. `ctx.openRun(id)` is used for the "from task" and "task running" links when present; without it they are labels. The ▾ menu's "or run a skill" is not offered because plugins cannot list skills.
 
 Automatic repository selection needs Agent Crew's `NewTaskDraft` to accept `repoPath` and its New Task dialog to apply it. Until then the plugin still sends it (a host that does not know the field ignores it) and the user chooses the repository.

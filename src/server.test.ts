@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import type { GhChecksResult, GhFilesResult, GhItemResult, GhListResult, GhStatus } from './github.types.js';
+import type { GhChecksResult, GhFilesResult, GhItemResult, GhListResult, GhPrsResult, GhPrSummary, GhStatus, GhTaskResult } from './github.types.js';
 import { setupPlugin, stubGithub, type Call } from './server.testutil.js';
 
 const plugin = (await import('./server.js')).createPlugin(async () => undefined);
@@ -20,7 +20,7 @@ const find = (calls: Call[], path: string) => calls.filter((c) => c.path === pat
 
 test('registers the routes and the three read-only agent tools', () => {
   const { routes, tools } = setupPlugin(plugin);
-  assert.deepEqual(Object.keys(routes).sort(), ['GET /item', 'GET /item/checks', 'GET /item/files', 'GET /items', 'GET /match', 'GET /status']);
+  assert.deepEqual(Object.keys(routes).sort(), ['GET /item', 'GET /item/checks', 'GET /item/files', 'GET /items', 'GET /match', 'GET /prs', 'GET /runs', 'GET /status', 'POST /task']);
   assert.deepEqual(Object.keys(tools), ['search', 'get_item', 'get_pr_diff']);
 });
 
@@ -28,7 +28,8 @@ test('status asks for a token, reports the repositories, and explains a bad setu
   const none = (await setupPlugin(plugin, { repos: 'acme/web' }).call('GET /status')) as GhStatus;
   assert.deepEqual([none.configured, none.repos], [false, ['acme/web']]);
   assert.match(none.error ?? '', /Set your GitHub token/);
-  assert.deepEqual(await setupPlugin(plugin, SETTINGS).call('GET /status'), { configured: true, repos: ['acme/web', 'acme/api'] });
+  const ok = (await setupPlugin(plugin, SETTINGS).call('GET /status')) as GhStatus;
+  assert.deepEqual([ok.configured, ok.repos], [true, ['acme/web', 'acme/api']]);
   assert.match(((await setupPlugin(plugin, { token: TOKEN, repos: 'nope' }).call('GET /status')) as GhStatus).error ?? '', /not a repository/);
   assert.match(((await setupPlugin(plugin, { token: TOKEN, baseUrl: 'http://example.com' }).call('GET /status')) as GhStatus).error ?? '', /https/);
 });
@@ -250,4 +251,130 @@ test('without a token setting it uses the gh CLI login for the host, and a setti
   const withToken = stubGithub((path) => (path === '/repos/acme/web/issues' ? { body: [issue(1)] } : undefined));
   await setupPlugin(viaCli, { token: TOKEN, repos: 'acme/web' }).call('GET /items');
   assert.equal(find(withToken, '/repos/acme/web/issues')[0].headers.Authorization, `Bearer ${TOKEN}`);
+});
+
+const review = (login: string, state: string) => ({ user: { login }, state });
+const prDetail = (n: number, extra: object = {}) => ({
+  ...pull(n), head: { sha: SHA, ref: 'agent/fix-login' }, base: { ref: 'main' }, additions: 12, deletions: 3, changed_files: 2, comments: 1, review_comments: 2, ...extra,
+});
+test('prs summarises branch, size, checks and review in one batch, with the number of requests bounded per PR', async () => {
+  const calls = stubGithub((path) => {
+    if (path === '/repos/acme/web/pulls/5') return { body: prDetail(5), headers: { 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '4812', 'x-ratelimit-reset': '1900000000' } };
+    if (path === `/repos/acme/web/commits/${SHA}/check-runs`) return { body: { check_runs: [checkRun('lint', 'completed', 'success'), checkRun('test', 'completed', 'failure'), checkRun('build', 'in_progress', null)] } };
+    if (path === '/repos/acme/web/pulls/5/reviews') return { body: [review('rev', 'CHANGES_REQUESTED'), review('ann', 'APPROVED'), review('rev', 'COMMENTED')] };
+  });
+  const { call } = setupPlugin(plugin, SETTINGS);
+  const r = (await call('GET /prs', 'refs=acme/web%235')) as GhPrsResult;
+  const s = r.prs['acme/web#5'] as GhPrSummary;
+  assert.deepEqual([s.branch, s.base, s.additions, s.deletions, s.changedFiles, s.ci, s.review], ['agent/fix-login', 'main', 12, 3, 2, 'failing', 'changes_requested']);
+  assert.deepEqual(s.checks, { total: 3, passed: 1, failed: 1, running: 1, failing: ['test'] });
+  assert.equal(calls.length, 3);
+  assert.deepEqual(r.rate, { limit: 5000, remaining: 4812, resetAt: 1900000000000 });
+  await call('GET /prs', 'refs=acme/web%235');
+  assert.equal(calls.length, 3, 'cached for a minute');
+});
+
+test('a PR whose request fails reports its own error and the others still load', async () => {
+  stubGithub((path) => (path === '/repos/acme/web/pulls/5' ? { status: 404, body: { message: 'Not Found' } } : undefined));
+  const r = (await setupPlugin(plugin, SETTINGS).call('GET /prs', 'refs=acme/web%235')) as GhPrsResult;
+  assert.match((r.prs['acme/web#5'] as { error: string }).error, /Not found/);
+});
+
+test('review state: approved counts, a dismissed review is dropped, no review means review required', async () => {
+  const state = async (reviews: object[]) => {
+    stubGithub((path) => {
+      if (path === '/repos/acme/web/pulls/5') return { body: prDetail(5) };
+      if (path === `/repos/acme/web/commits/${SHA}/check-runs`) return { body: { check_runs: [] } };
+      if (path === '/repos/acme/web/pulls/5/reviews') return { body: reviews };
+    });
+    return ((await setupPlugin(plugin, SETTINGS).call('GET /prs', 'refs=acme/web%235')) as GhPrsResult).prs['acme/web#5'] as GhPrSummary;
+  };
+  assert.equal((await state([review('rev', 'APPROVED')])).review, 'approved');
+  assert.equal((await state([review('rev', 'CHANGES_REQUESTED'), review('rev', 'APPROVED')])).review, 'approved');
+  assert.equal((await state([review('rev', 'CHANGES_REQUESTED'), review('rev', 'DISMISSED')])).review, 'review_required');
+  assert.equal((await state([])).review, 'review_required');
+});
+
+test('a PR links to the task that opened it, by PR link or by branch, and an active task wins', async () => {
+  stubGithub((path) => {
+    if (path === '/repos/acme/web/pulls/5') return { body: prDetail(5) };
+    if (path === `/repos/acme/web/commits/${SHA}/check-runs`) return { body: { check_runs: [] } };
+    if (path === '/repos/acme/web/pulls/5/reviews') return { body: [] };
+  });
+  const runs = [
+    { id: 'old', title: 'Opened it', status: 'done', branch: 'agent/fix-login', prUrl: 'https://github.com/acme/web/pull/5' },
+    { id: 'now', title: 'Fixing checks', status: 'running', branch: 'agent/fix-login' },
+    { id: 'other', title: 'Unrelated', status: 'running', branch: 'agent/other' },
+  ];
+  const r = (await setupPlugin(plugin, SETTINGS, runs).call('GET /prs', 'refs=acme/web%235')) as GhPrsResult;
+  assert.deepEqual((r.prs['acme/web#5'] as GhPrSummary).task, { id: 'now', title: 'Fixing checks', status: 'running', active: true });
+});
+
+test('runs maps issue refs to the task started from them, active first', async () => {
+  const r = (await setupPlugin(plugin, SETTINGS, [
+    { id: 'a', status: 'running', links: [{ label: 'acme/web#7' }] },
+    { id: 'b', status: 'done', links: [{ label: 'acme/web#7' }, { label: 'Jira PROJ-1' }] },
+  ]).call('GET /runs')) as { byRef: Record<string, { id: string }> };
+  assert.deepEqual(Object.keys(r.byRef), ['acme/web#7']);
+  assert.equal(r.byRef['acme/web#7'].id, 'a');
+});
+
+test('fix_checks drafts a task on the PR branch with the failing check output, and sends the local repository', async () => {
+  stubGithub((path) => {
+    if (path === '/repos/acme/web/pulls/5') return { body: prDetail(5) };
+    if (path === '/repos/acme/web/issues/5') return { body: pull(5, { body: 'PR body' }) };
+    if (path === '/repos/acme/web/issues/5/comments') return { body: [] };
+    if (path === `/repos/acme/web/commits/${SHA}/check-runs`) {
+      return { body: { check_runs: [{ ...checkRun('test', 'completed', 'failure'), output: { title: '2 failed', summary: 'expected 1 got 2' } }, checkRun('lint', 'completed', 'success')] } };
+    }
+    if (path === '/repos/acme/web/pulls/5/reviews') return { body: [] };
+  });
+  const { post } = setupPlugin(plugin, SETTINGS, []);
+  const r = (await post('POST /task', { ref: 'acme/web#5', kind: 'fix_checks', context: { checks: true, body: false, diff: false, comments: false }, afterFinish: 'push' })) as GhTaskResult;
+  assert.equal(r.draft.branch, 'agent/fix-login');
+  assert.equal(r.draft.existingBranch, true);
+  assert.equal(r.draft.afterFinish, 'push');
+  assert.match(r.draft.title, /^Fix checks: acme\/web#5/);
+  assert.match(r.draft.problem, /## Failing checks\n## test: failure[\s\S]*expected 1 got 2/);
+  assert.ok(!r.draft.problem.includes('lint'), 'a passing check is not context');
+  assert.ok(!r.draft.problem.includes('PR body'), 'unchecked context is left out');
+  assert.deepEqual(r.draft.link, { label: 'acme/web#5', url: 'https://github.com/acme/web/pull/5' });
+  assert.equal(r.localMatches, 0);
+});
+
+test('new task from a PR stays on a new branch; an issue task is linked and notes the comment count', async () => {
+  stubGithub((path) => {
+    if (path === '/repos/acme/web/pulls/5') return { body: prDetail(5) };
+    if (path === '/repos/acme/web/issues/5') return { body: pull(5, { body: 'PR body' }) };
+    if (path === '/repos/acme/web/issues/5/comments') return { body: [] };
+    if (path === `/repos/acme/web/commits/${SHA}/check-runs`) return { body: { check_runs: [] } };
+    if (path === '/repos/acme/web/pulls/5/reviews') return { body: [] };
+    if (path === '/repos/acme/web/issues/1') return { body: issue(1) };
+    if (path === '/repos/acme/web/issues/1/comments') return { body: [] };
+  });
+  const { post } = setupPlugin(plugin, SETTINGS);
+  const fresh = (await post('POST /task', { ref: 'acme/web#5', kind: 'new', context: { body: true } })) as GhTaskResult;
+  assert.equal(fresh.draft.branch, undefined);
+  assert.match(fresh.draft.problem, /PR body/);
+  const fromIssue = (await post('POST /task', { ref: 'acme/web#1', kind: 'issue' })) as GhTaskResult;
+  assert.equal(fromIssue.draft.title, 'acme/web#1: Issue 1');
+  assert.match(fromIssue.draft.problem, /Body 1\n\n1 comment on GitHub/);
+  await assert.rejects(async () => post('POST /task', { ref: 'acme/web#1', kind: 'nope' }), /Unknown task kind/);
+});
+
+test('status reports the account and the rate limit left, and still works when /user is refused', async () => {
+  stubGithub((path) => (path === '/user' ? { body: { login: 'me', avatar_url: 'https://avatars.githubusercontent.com/u/1' }, headers: { 'x-ratelimit-limit': '5000', 'x-ratelimit-remaining': '4999', 'x-ratelimit-reset': '1900000000' } } : undefined));
+  const s = (await setupPlugin(plugin, SETTINGS).call('GET /status')) as GhStatus;
+  assert.deepEqual(s.account, { login: 'me', avatar: 'https://avatars.githubusercontent.com/u/1', host: 'github.com' });
+  assert.equal(s.rate?.remaining, 4999);
+  stubGithub(() => ({ status: 403, body: { message: 'forbidden' } }));
+  const denied = (await setupPlugin(plugin, SETTINGS).call('GET /status')) as GhStatus;
+  assert.deepEqual([denied.configured, denied.account], [true, undefined]);
+});
+
+test('items takes several repositories and lists each', async () => {
+  const calls = stubGithub((path) => (path.endsWith('/issues') ? { body: [issue(1)] } : undefined));
+  const r = (await setupPlugin(plugin, SETTINGS).call('GET /items', 'repo=acme/web,acme/api')) as GhListResult;
+  assert.equal(calls.length, 2);
+  assert.equal(r.items.length, 2);
 });

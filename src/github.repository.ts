@@ -1,6 +1,9 @@
+import { toRateFromHeaders } from './github.mappers.js';
+import type { GhRate } from './github.types.js';
+
 export type GithubConn = { baseUrl: string; token: string };
 export type GithubQuery = Record<string, string | number>;
-export type GithubPage = { data: unknown; nextPage?: number };
+export type GithubPage = { data: unknown; nextPage?: number; rate?: GhRate };
 
 export type GithubRepository = {
   /** GET a JSON endpoint. `nextPage` is the page number from the Link header, if there is one. */
@@ -19,6 +22,9 @@ const ALLOWED = [
   new RegExp(`^/repos/${SEG}/${SEG}/pulls$`),
   new RegExp(`^/repos/${SEG}/${SEG}/pulls/\\d+$`),
   new RegExp(`^/repos/${SEG}/${SEG}/pulls/\\d+/files$`),
+  new RegExp(`^/repos/${SEG}/${SEG}/pulls/\\d+/reviews$`),
+  new RegExp(`^/repos/${SEG}/${SEG}/pulls/\\d+/comments$`),
+  /^\/user$/,
   new RegExp(`^/repos/${SEG}/${SEG}/commits/[0-9a-fA-F]{7,64}/check-runs$`),
   /^\/search\/issues$/,
   /^\/rate_limit$/,
@@ -85,7 +91,7 @@ export const githubRepository: GithubRepository = {
     const res = await get(conn, path, query, 'application/vnd.github+json');
     let data: unknown;
     try { data = await res.json(); } catch { throw new Error('Unexpected response from GitHub (not JSON). Is the API base URL right?'); }
-    return { data, nextPage: toNextPageFromLink(res.headers.get('link')) };
+    return { data, nextPage: toNextPageFromLink(res.headers.get('link')), rate: toRateFromHeaders(res.headers) };
   },
   async text(conn, path, query, accept) {
     return (await get(conn, path, query, accept)).text();
