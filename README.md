@@ -19,7 +19,7 @@ Browse open GitHub issues and pull requests in Agent Crew, start a task from one
 
 ### Authenticate with the GitHub CLI (no token to paste)
 
-Install the [GitHub CLI](https://cli.github.com) and run `gh auth login`. With the token setting empty, the plugin runs `gh auth token --hostname <host>` (host taken from the API base URL, so GitHub Enterprise works after `gh auth login --hostname HOST`) and uses that token for its read-only requests. The token is never stored by the plugin and is re-read every 30 seconds, so `gh auth login` or `gh auth refresh` applies without a restart. A token in the settings takes priority. The login needs the `repo` scope, which `gh auth login` grants by default.
+Install the [GitHub CLI](https://cli.github.com) and run `gh auth login`. With the token setting empty, the plugin runs `gh auth token --hostname <host>` (host taken from the API base URL, so GitHub Enterprise works after `gh auth login --hostname HOST`) and uses that token for its read-only requests. The token is never stored by the plugin and is re-read every 30 seconds, so `gh auth login` or `gh auth refresh` applies without a restart. Which one is used follows the sign-in method picked on the Integrations page (token or GitHub CLI; the token comes first by default). **test** there calls the API with the picked method. The login needs the `repo` scope, which `gh auth login` grants by default.
 
 ### Token permissions
 

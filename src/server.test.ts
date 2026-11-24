@@ -251,3 +251,44 @@ test('without a token setting it uses the gh CLI login for the host, and a setti
   await setupPlugin(viaCli, { token: TOKEN, repos: 'acme/web' }).call('GET /items');
   assert.equal(find(withToken, '/repos/acme/web/issues')[0].headers.Authorization, `Bearer ${TOKEN}`);
 });
+
+const cliPlugin = (token: string | undefined) => (async () => (await import('./server.js')).createPlugin(async () => token))();
+
+test('the picked method decides the token: key ignores gh, cli ignores the token setting', async () => {
+  const viaCli = await cliPlugin('gho_fromcli');
+  const calls = stubGithub((path) => (path === '/repos/acme/web/issues' ? { body: [issue(1)] } : undefined));
+  await setupPlugin(viaCli, { token: TOKEN, repos: 'acme/web' }, [], 'cli').call('GET /items');
+  assert.equal(calls[0].headers.Authorization, 'Bearer gho_fromcli');
+  const key = stubGithub((path) => (path === '/repos/acme/web/issues' ? { body: [issue(1)] } : undefined));
+  await setupPlugin(viaCli, { token: TOKEN, repos: 'acme/web' }, [], 'key').call('GET /items');
+  assert.equal(key[0].headers.Authorization, `Bearer ${TOKEN}`);
+  const noKey = (await setupPlugin(viaCli, { repos: 'acme/web' }, [], 'key').call('GET /status')) as GhStatus;
+  assert.match(noKey.error ?? '', /switch the plugin to the GitHub CLI/);
+  const noCli = (await setupPlugin(await cliPlugin(undefined), { token: TOKEN, repos: 'acme/web' }, [], 'cli').call('GET /status')) as GhStatus;
+  assert.match(noCli.error ?? '', /not signed in/);
+});
+
+test('checkAuth tests the picked method against the API and names the problem', async () => {
+  const method = (kind: 'key' | 'cli') => ({ kind });
+  setupPlugin(plugin, { token: TOKEN }, [], 'key');
+  stubGithub((path) => (path === '/rate_limit' ? { body: {} } : undefined));
+  assert.equal((await plugin.checkAuth?.(method('key')))?.state, 'ok');
+  stubGithub(() => ({ status: 401, body: { message: 'Bad credentials' } }));
+  assert.equal((await plugin.checkAuth?.(method('key')))?.reason, 'rejected');
+  setupPlugin(plugin, {}, [], 'key');
+  assert.equal((await plugin.checkAuth?.(method('key')))?.reason, 'not-set');
+  assert.equal((await plugin.checkAuth?.(method('cli')))?.reason, 'not-signed-in');
+  const viaCli = await cliPlugin('gho_fromcli');
+  setupPlugin(viaCli, {}, [], 'cli');
+  const calls = stubGithub((path) => (path === '/rate_limit' ? { body: {} } : undefined));
+  assert.equal((await viaCli.checkAuth?.(method('cli')))?.state, 'ok');
+  assert.equal(calls[0].headers.Authorization, 'Bearer gho_fromcli');
+});
+
+test('plugin.json declares key first, then the gh CLI', async () => {
+  const { readFileSync } = await import('node:fs');
+  const m = JSON.parse(readFileSync(new URL('../plugin.json', import.meta.url), 'utf8')) as { auth: { kind: string; setting?: string; bin?: string }[]; settings: { key: string; type: string }[] };
+  assert.deepEqual(m.auth.map((a) => a.kind), ['key', 'cli']);
+  assert.equal(m.settings.find((s) => s.key === m.auth[0].setting)?.type, 'secret');
+  assert.equal(m.auth[1].bin, 'gh');
+});

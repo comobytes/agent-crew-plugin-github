@@ -4,7 +4,7 @@ const require = __createRequire(import.meta.url);
 // plugin-sdk/index.ts
 var definePlugin = (definition) => definition;
 
-// ../agent-crew-plugins/agent-crew-plugin-github/src/github.mappers.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.mappers.ts
 var DEFAULT_BASE_URL = "https://api.github.com";
 var MAX_QUERY = 200;
 var MAX_PATCH = 2e4;
@@ -182,7 +182,7 @@ ${clip(c.body.trim(), MAX_COMMENT_TEXT)}`);
 };
 var toLineFromItem = (i) => `${i.ref} [${i.type === "pr" ? "PR" : "issue"}${i.draft ? " draft" : ""}, ${i.state}] ${i.title}${i.author ? ` (@${i.author})` : ""}${i.labels.length ? ` {${i.labels.map((l) => l.name).join(", ")}}` : ""} ${i.url}`.trim();
 
-// ../agent-crew-plugins/agent-crew-plugin-github/src/github.cli.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.cli.ts
 import { execFile } from "node:child_process";
 var TIMEOUT_MS = 5e3;
 var TTL_MS = 3e4;
@@ -201,7 +201,7 @@ var ghCliToken = async (host) => {
   return token;
 };
 
-// ../agent-crew-plugins/agent-crew-plugin-github/src/github.repository.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.repository.ts
 var TIMEOUT_MS2 = 2e4;
 var SEG = "[A-Za-z0-9_.-]+";
 var ALLOWED = [
@@ -290,8 +290,10 @@ var githubRepository = {
   }
 };
 
-// ../agent-crew-plugins/agent-crew-plugin-github/src/github.service.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.service.ts
 var NO_TOKEN = "Set your GitHub token in Settings \u2192 Plugins \u2192 GitHub, or log in with the GitHub CLI: gh auth login.";
+var NO_KEY = "Set your GitHub token in Settings \u2192 Plugins \u2192 GitHub, or switch the plugin to the GitHub CLI login.";
+var NO_CLI = "The GitHub CLI is not signed in for this host. Run gh auth login, or switch the plugin to a token.";
 var PAGE_SIZE = 30;
 var MAX_LIST_PAGE = 30;
 var MAX_COMMENT_PAGES = 5;
@@ -313,12 +315,20 @@ async function mapLimit(items, limit, fn) {
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return out;
 }
-function createGithubService(repo, getSettings, now = Date.now, cliToken = async () => void 0) {
+function createGithubService(repo, getSettings, now = Date.now, cliToken = async () => void 0, getMethod = () => void 0) {
   const ciCache = /* @__PURE__ */ new Map();
+  const NO_TOKEN_OF = { key: NO_KEY, cli: NO_CLI, mcp: NO_TOKEN, none: NO_TOKEN };
+  const tokenFor = async (baseUrl) => {
+    const method = getMethod();
+    const setting = String(getSettings().token ?? "").trim() || void 0;
+    if (method === "key") return setting;
+    if (method === "cli") return cliToken(toWebHostFromBase(baseUrl));
+    return setting ?? await cliToken(toWebHostFromBase(baseUrl));
+  };
   const conn = async () => {
     const baseUrl = toBaseUrlFromInput(getSettings().baseUrl);
-    const token = String(getSettings().token ?? "").trim() || await cliToken(toWebHostFromBase(baseUrl));
-    if (!token) throw new Error(NO_TOKEN);
+    const token = await tokenFor(baseUrl);
+    if (!token) throw new Error(NO_TOKEN_OF[getMethod() ?? "none"]);
     return { baseUrl, token };
   };
   const configuredRepos = () => toReposFromSetting(getSettings().repos);
@@ -446,11 +456,32 @@ function createGithubService(repo, getSettings, now = Date.now, cliToken = async
       return text.length > MAX_DIFF ? `${text.slice(0, MAX_DIFF)}
 \u2026 (diff truncated at ${MAX_DIFF} characters)` : text;
     },
+    /** A real test of the picked method: one authenticated call to the API. Never throws. */
+    async checkAuth(method) {
+      let baseUrl;
+      try {
+        baseUrl = toBaseUrlFromInput(getSettings().baseUrl);
+      } catch (e) {
+        return { state: "error", title: e.message, reason: "not-configured" };
+      }
+      const host = toWebHostFromBase(baseUrl);
+      const token = method === "key" ? String(getSettings().token ?? "").trim() || void 0 : await cliToken(host);
+      if (!token) {
+        return method === "key" ? { state: "off", title: "No token set", detail: NO_KEY, host, reason: "not-set" } : { state: "warn", title: "GitHub CLI not signed in", detail: NO_CLI, host, reason: "not-signed-in" };
+      }
+      try {
+        await repo.json({ baseUrl, token }, "/rate_limit");
+      } catch (e) {
+        const message = e.message;
+        return { state: "error", title: /rejected the token/.test(message) ? "GitHub rejected the credentials" : "GitHub could not be reached", detail: message, host, reason: /rejected the token/.test(message) ? "rejected" : "error" };
+      }
+      return { state: "ok", title: method === "key" ? "Token accepted" : "Signed in with the GitHub CLI", host, reason: "ok" };
+    },
     webHost: () => toWebHostFromBase(toBaseUrlFromInput(getSettings().baseUrl))
   };
 }
 
-// ../agent-crew-plugins/agent-crew-plugin-github/src/repoMatch.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/repoMatch.ts
 import { execFile as execFile2 } from "node:child_process";
 import fs from "node:fs";
 var readOriginUrl = (dir) => new Promise((resolve) => {
@@ -468,12 +499,16 @@ async function findLocalRepo(paths, repo, webHost, readOrigin = readOriginUrl, e
   return { repoPath: matches.length === 1 ? matches[0] : void 0, matches: matches.length };
 }
 
-// ../agent-crew-plugins/agent-crew-plugin-github/src/server.ts
+// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/server.ts
 var toTypeFromInput = (v) => v === "issue" || v === "pr" ? v : "all";
 var toQueryString = (v) => v === void 0 || v === null || v === "" ? void 0 : String(v);
+var activeMethod = () => void 0;
+var activeSettings = () => ({});
 var createPlugin = (cliToken) => definePlugin({
   setup(ctx) {
-    const github = createGithubService(githubRepository, () => ctx.settings.get(), Date.now, cliToken);
+    activeMethod = () => ctx.auth.method();
+    activeSettings = () => ctx.settings.get();
+    const github = createGithubService(githubRepository, () => ctx.settings.get(), Date.now, cliToken, activeMethod);
     ctx.router.get("/status", () => github.status()).get("/items", (req) => github.list({
       repo: toQueryString(req.query.get("repo")),
       type: toTypeFromInput(req.query.get("type")),
@@ -519,11 +554,15 @@ var createPlugin = (cliToken) => definePlugin({
       }
     );
   },
+  async checkAuth(method) {
+    if (method.kind !== "key" && method.kind !== "cli") return { state: "off", title: "Not supported", reason: "not-configured" };
+    return createGithubService(githubRepository, activeSettings, Date.now, cliToken, () => method.kind).checkAuth(method.kind);
+  },
   async validateSettings(values) {
     toBaseUrlFromInput(values.baseUrl);
     toReposFromSetting(values.repos);
     const baseUrl = toBaseUrlFromInput(values.baseUrl);
-    const token = String(values.token ?? "").trim() || await cliToken(toWebHostFromBase(baseUrl));
+    const token = String(values.token ?? "").trim() || (activeMethod() === "cli" || activeMethod() === void 0 ? await cliToken(toWebHostFromBase(baseUrl)) : void 0);
     if (!token) return;
     try {
       await githubRepository.json({ baseUrl, token }, "/rate_limit");

@@ -2,16 +2,21 @@ import { definePlugin } from '@agent-crew/plugin-sdk';
 import { toBaseUrlFromInput, toLineFromItem, toRepoFromInput, toReposFromSetting, toTextFromItem, toWebHostFromBase } from './github.mappers.js';
 import { ghCliToken, type CliToken } from './github.cli.js';
 import { githubRepository } from './github.repository.js';
-import { createGithubService } from './github.service.js';
+import { createGithubService, type AuthMethod } from './github.service.js';
 import type { GhFilterType, GhMatchResult } from './github.types.js';
 import { findLocalRepo } from './repoMatch.js';
 
 const toTypeFromInput = (v: unknown): GhFilterType => (v === 'issue' || v === 'pr' ? v : 'all');
 const toQueryString = (v: unknown): string | undefined => (v === undefined || v === null || v === '' ? undefined : String(v));
 
+let activeMethod: AuthMethod = () => undefined;
+let activeSettings: () => Record<string, string | number | boolean | undefined> = () => ({});
+
 export const createPlugin = (cliToken: CliToken) => definePlugin({
   setup(ctx) {
-    const github = createGithubService(githubRepository, () => ctx.settings.get(), Date.now, cliToken);
+    activeMethod = () => ctx.auth.method();
+    activeSettings = () => ctx.settings.get();
+    const github = createGithubService(githubRepository, () => ctx.settings.get(), Date.now, cliToken, activeMethod);
 
     ctx.router
       .get('/status', () => github.status())
@@ -64,11 +69,16 @@ export const createPlugin = (cliToken: CliToken) => definePlugin({
     );
   },
 
+  async checkAuth(method) {
+    if (method.kind !== 'key' && method.kind !== 'cli') return { state: 'off', title: 'Not supported', reason: 'not-configured' };
+    return createGithubService(githubRepository, activeSettings, Date.now, cliToken, () => method.kind as 'key' | 'cli').checkAuth(method.kind);
+  },
+
   async validateSettings(values) {
     toBaseUrlFromInput(values.baseUrl);
     toReposFromSetting(values.repos);
     const baseUrl = toBaseUrlFromInput(values.baseUrl);
-    const token = String(values.token ?? '').trim() || (await cliToken(toWebHostFromBase(baseUrl)));
+    const token = String(values.token ?? '').trim() || (activeMethod() === 'cli' || activeMethod() === undefined ? await cliToken(toWebHostFromBase(baseUrl)) : undefined);
     if (!token) return;
     try {
       await githubRepository.json({ baseUrl, token }, '/rate_limit');

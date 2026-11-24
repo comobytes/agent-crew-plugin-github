@@ -3,7 +3,7 @@ import type { PluginAgentTool, PluginContext, PluginDefinition, PluginHandler } 
 type Settings = Record<string, string | number | boolean | undefined>;
 
 /** Runs a plugin's `setup` against a recording context and exposes its routes and agent tools. */
-export function setupPlugin(def: PluginDefinition, settings: Settings = {}, runPaths: string[] = []) {
+export function setupPlugin(def: PluginDefinition, settings: Settings = {}, runPaths: string[] = [], method?: 'key' | 'cli' | 'mcp') {
   const routes: Record<string, PluginHandler> = {};
   const tools: Record<string, PluginAgentTool> = {};
   const router = {
@@ -13,7 +13,7 @@ export function setupPlugin(def: PluginDefinition, settings: Settings = {}, runP
     delete: (p: string, h: PluginHandler) => { routes[`DELETE ${p}`] = h; return router; },
   };
   const ctx = {
-    id: 'github', router, settings: { get: () => settings }, emit: () => {},
+    id: 'github', router, auth: { method: () => method, config: () => undefined }, settings: { get: () => settings }, emit: () => {},
     log: { info: () => {}, warn: () => {}, error: () => {} },
     runs: { list: () => runPaths.map((repoPath) => ({ repoPath })) },
     agentTools: { add: (...ts: PluginAgentTool[]) => { for (const t of ts) tools[t.name] = t; } },
