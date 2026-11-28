@@ -6,15 +6,9 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "strict": true,
-    "skipLibCheck": true,
     "types": ["node"],
-    "typeRoots": ["/Users/marco/Desktop/agent-crew/node_modules/@types"],
-    "noEmit": true,
-    "paths": {
-      "@agent-crew/plugin-sdk": ["/Users/marco/Desktop/agent-crew/plugin-sdk/index.ts"],
-      "@agent-crew/plugin-sdk/web": ["/Users/marco/Desktop/agent-crew/plugin-sdk/web.ts"],
-      "*": ["/Users/marco/Desktop/agent-crew/node_modules/@types/*", "/Users/marco/Desktop/agent-crew/node_modules/*"]
-    }
+    "skipLibCheck": true,
+    "noEmit": true
   },
   "include": ["src"]
 }

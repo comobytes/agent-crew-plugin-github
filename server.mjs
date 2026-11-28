@@ -1,10 +1,10 @@
 import { createRequire as __createRequire } from 'node:module';
 const require = __createRequire(import.meta.url);
 
-// ../../../Documents/comobytes/agent-crew/node_modules/@comobytes/agent-crew-sdk/dist/index.js
+// node_modules/@comobytes/agent-crew-sdk/dist/index.js
 var definePlugin = (definition) => definition;
 
-// ../agent-crew-plugin-github-20261128-f64c94/src/github.mappers.ts
+// src/github.mappers.ts
 var DEFAULT_BASE_URL = "https://api.github.com";
 var MAX_QUERY = 200;
 var MAX_PATCH = 2e4;
@@ -344,7 +344,7 @@ ${t}`);
   };
 };
 
-// ../agent-crew-plugin-github-20261128-f64c94/src/github.cli.ts
+// src/github.cli.ts
 import { execFile } from "node:child_process";
 var TIMEOUT_MS = 5e3;
 var TTL_MS = 3e4;
@@ -363,7 +363,7 @@ var ghCliToken = async (host, fresh = false) => {
   return token;
 };
 
-// ../agent-crew-plugin-github-20261128-f64c94/src/github.repository.ts
+// src/github.repository.ts
 var TIMEOUT_MS2 = 2e4;
 var SEG = "[A-Za-z0-9_.-]+";
 var ALLOWED = [
@@ -465,7 +465,7 @@ var githubRepository = {
   }
 };
 
-// ../agent-crew-plugin-github-20261128-f64c94/src/github.cache.ts
+// src/github.cache.ts
 import { createHash } from "node:crypto";
 var MAX_ENTRIES = 300;
 var MAX_CHARS = 3e7;
@@ -522,7 +522,7 @@ function createGithubCache(repo, now, maxEntries = MAX_ENTRIES, maxChars = MAX_C
   };
 }
 
-// ../agent-crew-plugin-github-20261128-f64c94/src/github.service.ts
+// src/github.service.ts
 var NO_TOKEN = "Set your GitHub token in Settings \u2192 Plugins \u2192 GitHub, or log in with the GitHub CLI: gh auth login.";
 var NO_KEY = "Set your GitHub token in Settings \u2192 Plugins \u2192 GitHub, or switch the plugin to the GitHub CLI login.";
 var NO_CLI = "The GitHub CLI is not signed in for this host. Run gh auth login, or switch the plugin to a token.";
@@ -966,7 +966,7 @@ function createGithubService(rawRepo, getSettings, now = Date.now, cliToken = as
   return self;
 }
 
-// ../agent-crew-plugin-github-20261128-f64c94/src/repoMatch.ts
+// src/repoMatch.ts
 import { execFile as execFile2 } from "node:child_process";
 import fs from "node:fs";
 var readOriginUrl = (dir) => new Promise((resolve) => {
@@ -984,7 +984,7 @@ async function findLocalRepo(paths, repo, webHost, readOrigin = readOriginUrl, e
   return { repoPath: matches.length === 1 ? matches[0] : void 0, matches: matches.length };
 }
 
-// ../agent-crew-plugin-github-20261128-f64c94/src/server.ts
+// src/server.ts
 var toTypeFromInput = (v) => v === "issue" || v === "pr" ? v : "all";
 var toQueryString = (v) => v === void 0 || v === null || v === "" ? void 0 : String(v);
 var activeMethod = () => void 0;
@@ -1006,7 +1006,7 @@ var toBodyFromInput = (v) => {
 };
 var createPlugin = (cliToken) => {
   let service;
-  return definePlugin({
+  const definition = {
     setup(ctx) {
       activeMethod = () => ctx.auth.method();
       activeSettings = () => ctx.settings.get();
@@ -1120,7 +1120,8 @@ var createPlugin = (cliToken) => {
         throw new Error(`GitHub: ${e.message}`);
       }
     }
-  });
+  };
+  return definePlugin(definition);
 };
 var server_default = createPlugin(ghCliToken);
 export {

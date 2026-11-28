@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Drawer } from 'antd';
 import type { InputRef } from 'antd';
 import styled from 'styled-components';
-import type { WebPluginContext } from '@agent-crew/plugin-sdk/web';
+import type { WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import { GithubDetail } from './GithubDetail';
 import { GithubHeader } from './GithubHeader';
 import { GithubRow } from './GithubRow';
@@ -62,10 +62,9 @@ const LinkButton = styled.button`
   cursor: pointer;
 `;
 
-/** Optional host features. A host that has them can open a run and start a task on an existing branch; older hosts only have `newTask`. */
+/** `openRun` is not part of the SDK: without it the task links are labels. */
 type HostContext = WebPluginContext & {
   openRun?: (id: string) => void;
-  startTask?: (draft: GhTaskResult['draft']) => void;
 };
 
 const ISSUES_SHOWN = 10;
@@ -167,7 +166,7 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
   }, []);
 
   const login = status?.account?.login ?? '';
-  const noTasks = !ctx.newTask && !ctx.startTask;
+  const noTasks = !ctx.newTask;
   const visible = useMemo(() => toVisible(items, type, quick, login, prs), [items, type, quick, login, prs]);
   const counts = useMemo(() => toCounts(items, quick, login, prs), [items, quick, login, prs]);
 
@@ -189,7 +188,8 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
   const issueRows = visible.filter((i) => i.type === 'issue');
   const shownIssues = showAll ? issueRows : issueRows.slice(0, ISSUES_SHOWN);
 
-  const hand = (draft: GhTaskResult['draft']) => { (ctx.startTask ?? ctx.newTask)?.(draft); setTimeout(loadRuns, 2_000); };
+  /** Always through New Task: the user reviews the problem, which holds text other people wrote, and chooses the repository. */
+  const hand = (draft: GhTaskResult['draft']) => { ctx.newTask?.(draft); setTimeout(loadRuns, 2_000); };
   const startTask = async (ref: string, kind: GhTaskKind, value?: TaskConfirmValue) => {
     const r = await ctx.api<GhTaskResult>('/task', { ref, kind, ...(value ?? {}) }, 'POST');
     setNotice(r.note ? `Some context could not be read: ${r.note}` : r.localMatches ? null : `No local match for ${r.repo}. Choose the repository in New Task.`);
@@ -361,7 +361,6 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
           item={targetItem}
           kind={target.kind}
           branch={isSummary(targetPr) ? targetPr.branch : undefined}
-          hostBranches={typeof ctx.startTask === 'function'}
           onCancel={handleCancel}
           onStart={handleConfirm}
         />

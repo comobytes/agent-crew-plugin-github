@@ -1,4 +1,4 @@
-import { definePlugin } from '@agent-crew/plugin-sdk';
+import { definePlugin, type PluginDefinition } from '@comobytes/agent-crew-sdk';
 import {
   toBaseUrlFromInput, toDraftFromItem, toDraftFromTask, toLineFromItem, toRepoFromInput, toOrgsFromSetting, toReposFromSetting, toTextFromItem, toWebHostFromBase,
 } from './github.mappers.js';
@@ -36,9 +36,14 @@ const toBodyFromInput = (v: unknown): GhTaskRequest => {
   return { ref: String(b.ref ?? ''), kind, context, afterFinish };
 };
 
-export const createPlugin = (cliToken: CliToken) => {
+/** `settingOptions` fills the multiselect settings. SDK 0.1.4 declares it; it is spelled out here while the plugin builds against 0.1.3. */
+type GithubPluginDefinition = PluginDefinition & {
+  settingOptions(key: string): Promise<{ options: { value: string }[]; truncated?: boolean }>;
+};
+
+export const createPlugin = (cliToken: CliToken): GithubPluginDefinition => {
   let service: GithubService | undefined;
-  return definePlugin({
+  const definition: GithubPluginDefinition = {
   setup(ctx) {
     activeMethod = () => ctx.auth.method();
     activeSettings = () => ctx.settings.get();
@@ -159,7 +164,9 @@ export const createPlugin = (cliToken: CliToken) => {
       await githubRepository.json({ baseUrl, token }, '/rate_limit');
     } catch (e) { throw new Error(`GitHub: ${(e as Error).message}`); }
   },
-  });
+  };
+  // `definePlugin` returns its argument; it is typed as the narrower SDK definition.
+  return definePlugin(definition) as GithubPluginDefinition;
 };
 
 export default createPlugin(ghCliToken);
