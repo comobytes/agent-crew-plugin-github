@@ -1,10 +1,10 @@
 import { createRequire as __createRequire } from 'node:module';
 const require = __createRequire(import.meta.url);
 
-// plugin-sdk/index.ts
+// node_modules/@comobytes/agent-crew-sdk/dist/index.js
 var definePlugin = (definition) => definition;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.mappers.ts
+// src/github.mappers.ts
 var DEFAULT_BASE_URL = "https://api.github.com";
 var MAX_QUERY = 200;
 var MAX_PATCH = 2e4;
@@ -308,7 +308,7 @@ ${t}`);
   };
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.cli.ts
+// src/github.cli.ts
 import { execFile } from "node:child_process";
 var TIMEOUT_MS = 5e3;
 var TTL_MS = 3e4;
@@ -327,7 +327,7 @@ var ghCliToken = async (host) => {
   return token;
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.repository.ts
+// src/github.repository.ts
 var TIMEOUT_MS2 = 2e4;
 var SEG = "[A-Za-z0-9_.-]+";
 var ALLOWED = [
@@ -419,7 +419,7 @@ var githubRepository = {
   }
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.service.ts
+// src/github.service.ts
 var NO_TOKEN = "Set your GitHub token in Settings \u2192 Plugins \u2192 GitHub, or log in with the GitHub CLI: gh auth login.";
 var NO_KEY = "Set your GitHub token in Settings \u2192 Plugins \u2192 GitHub, or switch the plugin to the GitHub CLI login.";
 var NO_CLI = "The GitHub CLI is not signed in for this host. Run gh auth login, or switch the plugin to a token.";
@@ -710,7 +710,7 @@ function createGithubService(rawRepo, getSettings, now = Date.now, cliToken = as
   return self;
 }
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/repoMatch.ts
+// src/repoMatch.ts
 import { execFile as execFile2 } from "node:child_process";
 import fs from "node:fs";
 var readOriginUrl = (dir) => new Promise((resolve) => {
@@ -728,7 +728,7 @@ async function findLocalRepo(paths, repo, webHost, readOrigin = readOriginUrl, e
   return { repoPath: matches.length === 1 ? matches[0] : void 0, matches: matches.length };
 }
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/server.ts
+// src/server.ts
 var toTypeFromInput = (v) => v === "issue" || v === "pr" ? v : "all";
 var toQueryString = (v) => v === void 0 || v === null || v === "" ? void 0 : String(v);
 var activeMethod = () => void 0;

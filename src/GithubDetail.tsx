@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Collapse, Spin, Tabs } from 'antd';
 import styled from 'styled-components';
-import type { WebPluginContext } from '@agent-crew/plugin-sdk/web';
+import type { WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import { FromTaskChip, Labels, StateIcon } from './GithubBits';
 import { BRAND } from './github.theme';
 import { isSummary, toAgo, toDuration, toPrimaryTask, type GhPrInfo } from './github.view';

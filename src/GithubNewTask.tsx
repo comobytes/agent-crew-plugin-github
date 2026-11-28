@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AutoComplete, Button, Flex, Tag, Typography } from 'antd';
-import type { NewTaskDraft, NewTaskProps } from '@agent-crew/plugin-sdk/web';
+import type { NewTaskDraft, NewTaskProps } from '@comobytes/agent-crew-sdk/web';
 import { toDraftFromItem } from './github.mappers';
 import type { GhItemResult, GhListResult, GhMatchResult, GhStatus } from './github.types';
 

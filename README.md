@@ -42,14 +42,15 @@ A fine-grained token with read access to **Issues**, **Pull requests**, **Conten
 
 ## Develop
 
+Written in TypeScript against [`@comobytes/agent-crew-sdk`](https://www.npmjs.com/package/@comobytes/agent-crew-sdk); no Agent Crew checkout is needed. The version is pinned exactly, because before 1.0 any release, patches included, may break plugins. After `npm install`:
+
 ```bash
-cd agent-crew-plugin-github
-npm test              # node:test with the host's tsx (AGENT_CREW_DIR, default ~/Desktop/agent-crew)
+npm run build         # or npm run watch: bundles src/server.ts into server.mjs and src/web.tsx into web.js
+npm test              # node:test via tsx
 npm run typecheck
-npm run plugin:build -- <path to this folder>   # run in the Agent Crew checkout; writes server.mjs and web.js
 ```
 
-`tsconfig.json` maps the SDK imports to a local Agent Crew checkout, like the other plugins here. Unlike them, **`server.mjs` and `web.js` are committed**, because Install from Git needs them. Rebuild and commit them after every source change.
+**`server.mjs` and `web.js` are committed**, because Install from Git needs them. Rebuild and commit them after every source change.
 
 ## Installing from Git
 
@@ -63,6 +64,4 @@ Then Settings → Plugins → **Install from Git** → the repository URL (branc
 
 ## Host follow-up
 
-Starting a task on an existing PR branch needs the host. The plugin sends `{ title, problem, link, repoPath, branch, existingBranch: true, afterFinish: 'push' | 'local' }`. It calls `ctx.startTask(draft)` when the host has it and `ctx.newTask(draft)` otherwise; an older host ignores `branch`, `existingBranch` and `afterFinish`, so the problem text names the branch and the confirm step says so. `ctx.openRun(id)` is used for the "from task" and "task running" links when present; without it they are labels. The ▾ menu's "or run a skill" is not offered because plugins cannot list skills.
-
-Automatic repository selection needs Agent Crew's `NewTaskDraft` to accept `repoPath` and its New Task dialog to apply it. Until then the plugin still sends it (a host that does not know the field ignores it) and the user chooses the repository.
+Starting a task on an existing PR branch needs the host, and SDK 0.1.3 has no way to ask for it: its task is `{ title, problem, link }`. **▶ task** always opens New Task through `ctx.newTask`, so you review the text before an agent reads it. The plugin does not use `ctx.startTask`, which starts without a review. The draft also carries `repoPath`, `branch`, `existingBranch` and `afterFinish`; a host that does not know these fields ignores them, so the problem text names the branch, the confirm step says so, and you choose the repository if it is not filled in. `ctx.openRun(id)`, also outside the SDK, is used for the "from task" and "task running" links when present; without it they are labels. The ▾ menu's "or run a skill" is not offered because plugins cannot list skills.
