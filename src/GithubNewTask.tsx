@@ -21,7 +21,7 @@ export const GithubNewTask = ({ ctx, open, linked, onPick, onClear }: NewTaskPro
     setError(null);
     ctx.api<GhStatus>('/status').then(async (s) => {
       setStatus(s);
-      if (s.configured && s.repos.length) {
+      if (s.configured) {
         const r = await ctx.api<GhListResult>('/items').catch((e: Error) => { setError(e.message); return null; });
         setList(r?.items ?? []);
       }

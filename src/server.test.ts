@@ -20,7 +20,7 @@ const find = (calls: Call[], path: string) => calls.filter((c) => c.path === pat
 
 test('registers the routes and the three read-only agent tools', () => {
   const { routes, tools } = setupPlugin(plugin);
-  assert.deepEqual(Object.keys(routes).sort(), ['GET /item', 'GET /item/checks', 'GET /item/files', 'GET /items', 'GET /match', 'GET /prs', 'GET /runs', 'GET /status', 'POST /task']);
+  assert.deepEqual(Object.keys(routes).sort(), ['GET /item', 'GET /item/checks', 'GET /item/files', 'GET /items', 'GET /match', 'GET /prs', 'GET /runs', 'GET /status', 'POST /refresh', 'POST /task']);
   assert.deepEqual(Object.keys(tools), ['search', 'get_item', 'get_pr_diff']);
 });
 
@@ -96,7 +96,6 @@ test('an invalid token, a rate limit and a missing token each give a clear error
   stubGithub(() => ({ status: 403, body: { message: 'API rate limit exceeded' }, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1900000000' } }));
   assert.match(((await setupPlugin(plugin, { token: TOKEN, repos: 'acme/web' }).call('GET /items')) as GhListResult).errors[0].message, /rate limit reached/);
   await assert.rejects(async () => setupPlugin(plugin, { repos: 'acme/web' }).call('GET /items'), /Set your GitHub token/);
-  await assert.rejects(async () => setupPlugin(plugin, { token: TOKEN }).call('GET /items'), /No repositories are set/);
 });
 
 test('an answer of an unknown shape is an error, not an empty list', async () => {

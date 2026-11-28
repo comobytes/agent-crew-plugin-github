@@ -4,7 +4,7 @@ Browse open GitHub issues and pull requests in Agent Crew, start a task from one
 
 ## What it adds
 
-- **Tab:** built around what needs doing. The header shows the account, the API rate limit left (`x-ratelimit-*`) and the synced time. The toolbar has a repo picker (several repos), an **all · PRs · issues** switch with counts, search (`/` focuses it) and the quick filters **involves me** (on by default), **review requested** and **opened by agent-crew**.
+- **Tab:** covers everything your sign-in can access, or the organizations and repositories you choose (see [Which repositories](#which-repositories)). It is built around what needs doing. The header shows the account, the API rate limit left (`x-ratelimit-*`) and the synced time. The toolbar has a repo picker (several repos), an **all · PRs · issues** switch with counts, search (`/` focuses it) and the quick filters **involves me** (on by default), **review requested** and **opened by agent-crew**.
   - **Pull requests:** each row shows draft/open state, labels, `branch → base`, checks (`✓ 5/5`, `✕ test failing`, `● running`), review state (approved / changes requested / review required), +/− and files, comments and age. A cyan **⚙ from task** appears when an Agent Crew run opened the PR (matched by PR link or `agent/<slug>` branch).
   - **Issues:** title, labels, number, author, comments and age.
   - **▶ task** on every row. On a PR it is a split button whose first entry follows the PR's state (fix failing checks, address review comments, otherwise review); the menu also has *continue on this branch* and *new task from the PR*. While a task for the item runs, the row shows **● task running**; this is read from the host's runs, so it survives a reload.
@@ -19,7 +19,37 @@ Browse open GitHub issues and pull requests in Agent Crew, start a task from one
 |---------|---------|
 | GitHub API base URL | Default `https://api.github.com`. GitHub Enterprise Server: `https://HOSTNAME/api/v3`. Enterprise Cloud with data residency: `https://api.SUBDOMAIN.ghe.com`. HTTPS only (HTTP is allowed for localhost). |
 | GitHub token | Optional secret. Leave it empty to use your `gh` CLI login (see below). Stays on the server; the browser only learns whether it is set. |
-| Repositories | Comma-separated `owner/repo` list shown in the tab. Optional; without it the tab is empty but New Task and the agent tools still work with a pasted ref. |
+| Organizations | Optional. Every repository of these organizations. Comma-separated names. |
+| Repositories | Optional. `owner/repo`, comma separated. Added to those of the chosen organizations. |
+
+Both are searchable multiselects in Toolkit → integrations → GitHub → settings, filled from your sign-in. Pick from the list, or type a value and press Enter, then **verify & save**. The list needs the plugin to be on. This needs an Agent Crew built with `@comobytes/agent-crew-sdk` 0.1.4 or later; an older one shows comma-separated text boxes.
+
+### Which repositories
+
+The tab, its repository picker, New Task and the agent's `github_search` use the same set. `github_search` can also be given any other repository.
+
+| Settings | Repositories covered | How they are listed |
+|---|---|---|
+| Both empty | Everything the sign-in can access: owned, collaborator and organization repositories (`GET /user/repos`) | Searched together |
+| Organizations (and optionally Repositories) | The organizations' repositories plus the named ones, without duplicates | Searched together |
+| Repositories only | Exactly these | One request per repository |
+
+- **Searched together:** one search covers up to 30 `user:`, `org:` or `repo:` filters. Your own account and your organizations take one filter each. Repositories others shared with you are named one by one, and only when they have something open (known from the repository list, so up to 10 minutes old).
+- **Limits, shown in the tab when they apply:** 1,000 repositories per list (most recently pushed first), 6 searches per page (180 filters), and GitHub's 1,000 results per search. A page holds up to 50 items per search; **load more** reads the next one. Filters such as *involves me* apply to what is loaded. Search allows about 30 requests a minute.
+- An organization that cannot be read shows its own warning; the others still load.
+- PR details (branch, checks, review) are read for the rows the filters show, or for all loaded PRs while *opened by agent-crew* is on.
+
+### Caching
+
+Everything is kept in memory only, limited in size, and separate for each token and API base URL. Failed requests are not cached.
+
+| What | Reused for |
+|---|---|
+| Item lists and searches | 60 seconds |
+| Repository and organization lookups, account | 10 minutes |
+| PR row summaries and checks | 60 seconds |
+
+After that, lists and lookups are rechecked with `If-None-Match`; a `304` does not count against GitHub's primary rate limit. **refresh** in the tab rechecks everything at once. *Synced* is when GitHub last confirmed the list, not when it was read from the cache. Changed settings apply on the next read. After `gh auth switch`, press **refresh** or wait 30 seconds.
 
 ### Authenticate with the GitHub CLI (no token to paste)
 
@@ -28,6 +58,8 @@ Install the [GitHub CLI](https://cli.github.com) and run `gh auth login`. With t
 ### Token permissions
 
 A fine-grained token with read access to **Issues**, **Pull requests**, **Contents** and **Checks** is enough (Metadata is added automatically). Fine-grained tokens cover one owner: for repositories of several owners use a classic token with the `repo` scope. Repositories the token cannot see answer "not found".
+
+Organizations: some tokens cannot list your organizations, or only some of them (a classic token needs `read:org`). Suggestions then come from the owners of your repositories, and you can type any name. An organization with SAML single sign-on may require authorizing the token for it; until then its repositories can be missing without an error when both settings are empty.
 
 ## Limits
 - The review state is derived from the PR's reviews (latest decision per reviewer). GitHub's own `reviewDecision` also depends on branch protection, which a read-only token cannot see.

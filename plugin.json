@@ -1,7 +1,7 @@
 {
   "id": "github",
   "name": "GitHub",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Browse open GitHub issues and pull requests, start a task from one, and let agents read issues, PRs and PR diffs. Read-only: it never comments, labels, reviews or merges.",
   "server": "server.mjs",
   "web": "web.js",
@@ -15,6 +15,7 @@
   "settings": [
     { "key": "baseUrl", "label": "GitHub API base URL", "type": "string", "default": "https://api.github.com", "description": "GitHub Enterprise Server: https://HOSTNAME/api/v3. Enterprise Cloud with data residency: https://api.SUBDOMAIN.ghe.com." },
     { "key": "token", "label": "GitHub token (optional)", "type": "secret", "description": "Leave empty to use the gh CLI login (gh auth login). Otherwise a read-only token, see the setup notes. Stored on this machine and never sent to the browser." },
-    { "key": "repos", "label": "Repositories", "type": "string", "description": "Comma-separated owner/repo list shown in the tab, e.g. acme/web, acme/api." }
+    { "key": "organizations", "label": "Organizations", "type": "string", "multiselect": true, "description": "Include every repository of these organizations. Leave this and Repositories empty to show everything your sign-in can access." },
+    { "key": "repos", "label": "Repositories", "type": "string", "multiselect": true, "description": "Repositories to show (owner/repo), added to those of the chosen organizations. Leave this and Organizations empty to show everything your sign-in can access." }
   ]
 }

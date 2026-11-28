@@ -1,13 +1,13 @@
-// plugin-sdk/web.ts
+// ../../../Documents/comobytes/agent-crew/node_modules/@comobytes/agent-crew-sdk/dist/web.js
 var defineWebPlugin = (definition) => definition;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubNewTask.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/GithubNewTask.tsx
 const __shared_react_0 = globalThis.__AGENT_CREW__.shared["react"];
 const { useEffect, useState } = __shared_react_0;
 const __shared_antd_1 = globalThis.__AGENT_CREW__.shared["antd"];
 const { AutoComplete, Button, Flex, Tag, Typography } = __shared_antd_1;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.mappers.ts
+// ../agent-crew-plugin-github-20261128-f64c94/src/github.mappers.ts
 var kind = (i) => i.type === "pr" ? "pull request" : "issue";
 var toDraftFromItem = (item) => ({
   title: `${item.repo}#${item.number}: ${item.title}`,
@@ -21,7 +21,7 @@ var toDraftFromItem = (item) => ({
   link: { label: item.ref, url: item.url || void 0 }
 });
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubNewTask.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/GithubNewTask.tsx
 const __shared_react_jsx_runtime_2 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx, jsxs } = __shared_react_jsx_runtime_2;
 var GithubNewTask = ({ ctx, open, linked, onPick, onClear }) => {
@@ -36,7 +36,7 @@ var GithubNewTask = ({ ctx, open, linked, onPick, onClear }) => {
     setError(null);
     ctx.api("/status").then(async (s) => {
       setStatus(s);
-      if (s.configured && s.repos.length) {
+      if (s.configured) {
         const r = await ctx.api("/items").catch((e) => {
           setError(e.message);
           return null;
@@ -98,7 +98,7 @@ var GithubNewTask = ({ ctx, open, linked, onPick, onClear }) => {
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubTab.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/GithubTab.tsx
 const __shared_react_3 = globalThis.__AGENT_CREW__.shared["react"];
 const { useCallback, useEffect: useEffect4, useMemo, useRef: useRef2, useState: useState4 } = __shared_react_3;
 const __shared_antd_4 = globalThis.__AGENT_CREW__.shared["antd"];
@@ -106,7 +106,7 @@ const { Alert: Alert4, Drawer } = __shared_antd_4;
 const __shared_styled_components_5 = globalThis.__AGENT_CREW__.shared["styled-components"];
 const styled9 = __shared_styled_components_5.default ?? __shared_styled_components_5;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubDetail.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/GithubDetail.tsx
 const __shared_react_6 = globalThis.__AGENT_CREW__.shared["react"];
 const { useEffect: useEffect2, useState: useState2 } = __shared_react_6;
 const __shared_antd_7 = globalThis.__AGENT_CREW__.shared["antd"];
@@ -114,11 +114,11 @@ const { Alert, Button: Button2, Collapse, Spin, Tabs } = __shared_antd_7;
 const __shared_styled_components_8 = globalThis.__AGENT_CREW__.shared["styled-components"];
 const styled2 = __shared_styled_components_8.default ?? __shared_styled_components_8;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubBits.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/GithubBits.tsx
 const __shared_styled_components_9 = globalThis.__AGENT_CREW__.shared["styled-components"];
 const styled = __shared_styled_components_9.default ?? __shared_styled_components_9;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.theme.ts
+// ../agent-crew-plugin-github-20261128-f64c94/src/github.theme.ts
 var BRAND = {
   bg: "var(--ac-bg)",
   panel: "var(--ac-panel)",
@@ -147,7 +147,7 @@ var BRAND = {
   mono: '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/github.view.ts
+// ../agent-crew-plugin-github-20261128-f64c94/src/github.view.ts
 var isSummary = (p) => !!p && !("error" in p);
 var passesQuick = (i, q, login, pr) => {
   const me = login.toLowerCase();
@@ -193,7 +193,7 @@ var toDuration = (start, end) => {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubBits.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/GithubBits.tsx
 const __shared_react_jsx_runtime_10 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { Fragment, jsx: jsx2, jsxs: jsxs2 } = __shared_react_jsx_runtime_10;
 var Chip = styled.span`
@@ -311,7 +311,7 @@ var FromTaskChip = ({ task, onOpen }) => {
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubDetail.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/GithubDetail.tsx
 const __shared_react_jsx_runtime_11 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { Fragment: Fragment2, jsx: jsx3, jsxs: jsxs3 } = __shared_react_jsx_runtime_11;
 var Panel = styled2.div`
@@ -559,7 +559,7 @@ var GithubDetail = ({ ctx, itemRef, pr, task, noTasks, onStart, onOpenTask }) =>
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubHeader.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/GithubHeader.tsx
 const __shared_antd_12 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Button: Button3 } = __shared_antd_12;
 const __shared_styled_components_13 = globalThis.__AGENT_CREW__.shared["styled-components"];
@@ -609,16 +609,11 @@ var Rate = styled3.span`
   font-family: ${BRAND.mono};
   font-size: 12px;
 `;
-var GithubHeader = ({ status, rate, syncedAt, repos, prs, issues, loading, onRefresh }) => {
+var GithubHeader = ({ status, rate, syncedAt, repo, prs, issues, loading, onRefresh }) => {
   const host = status.account?.host ?? "github.com";
-  const first = repos[0] ?? "";
   return /* @__PURE__ */ jsxs4(Bar, { children: [
     /* @__PURE__ */ jsxs4(Title2, { children: [
-      /* @__PURE__ */ jsxs4(Command, { children: [
-        "gh list --repo ",
-        first || "<owner/repo>",
-        " --state open"
-      ] }),
+      /* @__PURE__ */ jsx4(Command, { children: repo ? `gh list --repo ${repo} --state open` : "gh search issues --include-prs --state open" }),
       /* @__PURE__ */ jsxs4(Heading, { children: [
         "GitHub \xB7 issues & pull requests \xB7 ",
         prs,
@@ -646,16 +641,16 @@ var GithubHeader = ({ status, rate, syncedAt, repos, prs, issues, loading, onRef
         toAgo(new Date(syncedAt).toISOString())
       ] }),
       /* @__PURE__ */ jsx4(Button3, { size: "small", loading, onClick: onRefresh, children: "refresh" }),
-      /* @__PURE__ */ jsx4(Button3, { size: "small", href: `https://${host}/${first}`, target: "_blank", rel: "noreferrer", children: "open in GitHub \u2197" })
+      /* @__PURE__ */ jsx4(Button3, { size: "small", href: `https://${host}/${repo ?? "issues"}`, target: "_blank", rel: "noreferrer", children: "open in GitHub \u2197" })
     ] })
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubRow.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/GithubRow.tsx
 const __shared_styled_components_15 = globalThis.__AGENT_CREW__.shared["styled-components"];
 const styled5 = __shared_styled_components_15.default ?? __shared_styled_components_15;
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/TaskButton.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/TaskButton.tsx
 const __shared_antd_16 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Button: Button4, Dropdown } = __shared_antd_16;
 const __shared_styled_components_17 = globalThis.__AGENT_CREW__.shared["styled-components"];
@@ -739,7 +734,7 @@ var TaskButton = ({ item, pr, running, disabled, onStart, onOpenTask }) => {
   ) });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubRow.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/GithubRow.tsx
 const __shared_react_jsx_runtime_19 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx: jsx6, jsxs: jsxs6 } = __shared_react_jsx_runtime_19;
 var Row = styled5.div`
@@ -890,7 +885,7 @@ var GithubRow = ({ item, pr, task, selected, noTasks, onSelect, onStart, onOpenT
   );
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubToolbar.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/GithubToolbar.tsx
 const __shared_react_20 = globalThis.__AGENT_CREW__.shared["react"];
 const { forwardRef } = __shared_react_20;
 const __shared_antd_21 = globalThis.__AGENT_CREW__.shared["antd"];
@@ -984,7 +979,7 @@ var GithubToolbar = forwardRef(({ allRepos, repos, type, counts, quick, search, 
 });
 GithubToolbar.displayName = "GithubToolbar";
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubStates.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/GithubStates.tsx
 const __shared_antd_24 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Alert: Alert2, Button: Button5, Skeleton } = __shared_antd_24;
 const __shared_styled_components_25 = globalThis.__AGENT_CREW__.shared["styled-components"];
@@ -1040,12 +1035,10 @@ var NotSetUp = ({ status, onCheck }) => /* @__PURE__ */ jsxs8(Box, { children: [
       ", or paste a fine-grained token with read access to Issues, Pull requests, Contents and Checks."
     ] }),
     /* @__PURE__ */ jsxs8("li", { children: [
+      /* @__PURE__ */ jsx8("b", { children: "Organizations" }),
+      " and ",
       /* @__PURE__ */ jsx8("b", { children: "Repositories" }),
-      ": ",
-      /* @__PURE__ */ jsx8("code", { children: "owner/repo" }),
-      ", comma separated",
-      status.repos.length ? ` (now: ${status.repos.join(", ")})` : "",
-      "."
+      " are optional. Leave both empty to see everything your sign-in can access."
     ] })
   ] }),
   /* @__PURE__ */ jsx8(Actions2, { children: /* @__PURE__ */ jsx8(Button5, { type: "primary", onClick: onCheck, children: "check again" }) })
@@ -1077,7 +1070,7 @@ var RepoError = ({ repo, message, onRemove }) => /* @__PURE__ */ jsx8(
     type: "warning",
     showIcon: true,
     message: `${repo}: ${message}`,
-    action: /* @__PURE__ */ jsx8(Button5, { size: "small", onClick: onRemove, children: "hide repo" })
+    action: /* @__PURE__ */ jsx8(Button5, { size: "small", onClick: onRemove, children: "hide" })
   }
 );
 var Failure = ({ message, onRetry, kept }) => {
@@ -1095,7 +1088,7 @@ var Failure = ({ message, onRetry, kept }) => {
   );
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/TaskConfirm.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/TaskConfirm.tsx
 const __shared_react_27 = globalThis.__AGENT_CREW__.shared["react"];
 const { useEffect: useEffect3, useRef, useState: useState3 } = __shared_react_27;
 const __shared_antd_28 = globalThis.__AGENT_CREW__.shared["antd"];
@@ -1227,7 +1220,7 @@ var TaskConfirm = ({ item, kind: kind2, branch, hostBranches, onCancel, onStart 
   );
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/GithubTab.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/GithubTab.tsx
 const __shared_react_jsx_runtime_31 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx: jsx10, jsxs: jsxs10 } = __shared_react_jsx_runtime_31;
 var PR_BATCH = 10;
@@ -1289,6 +1282,7 @@ var GithubTab = ({ ctx: baseCtx }) => {
   const [failure, setFailure] = useState4(null);
   const [rate, setRate] = useState4();
   const [syncedAt, setSyncedAt] = useState4();
+  const [notes, setNotes] = useState4([]);
   const [prs, setPrs] = useState4({});
   const [runs, setRuns] = useState4({});
   const [selected, setSelected] = useState4(null);
@@ -1308,14 +1302,16 @@ var GithubTab = ({ ctx: baseCtx }) => {
   }, [ctx]);
   useEffect4(loadStatus, [loadStatus]);
   const active = useMemo(() => (repos.length ? repos : status?.repos ?? []).filter((r) => !hidden.includes(r)), [repos, status, hidden]);
-  const ready = !!status?.configured && !!status.repos.length;
+  const narrowed = repos.length > 0 || !!status?.explicit && active.length < status.repos.length;
+  const repoParam = narrowed ? active.join(",") : "";
+  const ready = !!status?.configured;
   const load = useCallback(async (page) => {
     const mine = ++request.current;
     setLoading(true);
     setFailure(null);
     try {
       const params = new URLSearchParams({ type: "all", page: String(page) });
-      if (active.length) params.set("repo", active.join(","));
+      if (repoParam) params.set("repo", repoParam);
       if (q.trim()) params.set("q", q.trim());
       const r = await ctx.api(`/items?${params}`);
       if (mine !== request.current) return;
@@ -1323,31 +1319,21 @@ var GithubTab = ({ ctx: baseCtx }) => {
       setErrors(r.errors);
       setNextPage(r.nextPage);
       if (r.rate) setRate(r.rate);
-      setSyncedAt(Date.now());
+      setNotes((cur) => page === 1 ? r.notes : [.../* @__PURE__ */ new Set([...cur, ...r.notes])]);
+      setSyncedAt((cur) => page === 1 || !cur || !r.syncedAt ? r.syncedAt : Math.min(cur, r.syncedAt));
       setLoaded(true);
     } catch (e) {
       if (mine === request.current) setFailure(e.message);
     } finally {
       if (mine === request.current) setLoading(false);
     }
-  }, [ctx, active, q]);
+  }, [ctx, repoParam, q]);
   useEffect4(() => {
     if (ready) {
       asked.current.clear();
       void load(1);
     }
   }, [ready, load]);
-  useEffect4(() => {
-    const todo = items.filter((i) => i.type === "pr" && !asked.current.has(i.ref)).map((i) => i.ref);
-    todo.forEach((r) => asked.current.add(r));
-    for (let at = 0; at < todo.length; at += PR_BATCH) {
-      const refs = todo.slice(at, at + PR_BATCH);
-      ctx.api(`/prs?refs=${encodeURIComponent(refs.join(","))}`).then((r) => {
-        setPrs((cur) => ({ ...cur, ...r.prs }));
-        if (r.rate) setRate(r.rate);
-      }).catch((e) => setPrs((cur) => ({ ...cur, ...Object.fromEntries(refs.map((r) => [r, { error: e.message }])) })));
-    }
-  }, [items, ctx]);
   const loadRuns = useCallback(() => {
     ctx.api("/runs").then((r) => setRuns(r.byRef)).catch(() => void 0);
   }, [ctx]);
@@ -1371,6 +1357,18 @@ var GithubTab = ({ ctx: baseCtx }) => {
   const noTasks = !ctx.newTask && !ctx.startTask;
   const visible = useMemo(() => toVisible(items, type, quick, login, prs), [items, type, quick, login, prs]);
   const counts = useMemo(() => toCounts(items, quick, login, prs), [items, quick, login, prs]);
+  useEffect4(() => {
+    const wanted = quick.agentCrew ? items : visible;
+    const todo = wanted.filter((i) => i.type === "pr" && !asked.current.has(i.ref)).map((i) => i.ref);
+    todo.forEach((r) => asked.current.add(r));
+    for (let at = 0; at < todo.length; at += PR_BATCH) {
+      const refs = todo.slice(at, at + PR_BATCH);
+      ctx.api(`/prs?refs=${encodeURIComponent(refs.join(","))}`).then((r) => {
+        setPrs((cur) => ({ ...cur, ...r.prs }));
+        if (r.rate) setRate(r.rate);
+      }).catch((e) => setPrs((cur) => ({ ...cur, ...Object.fromEntries(refs.map((r) => [r, { error: e.message }])) })));
+    }
+  }, [items, visible, quick.agentCrew, ctx]);
   const prRows = visible.filter((i) => i.type === "pr");
   const issueRows = visible.filter((i) => i.type === "issue");
   const shownIssues = showAll ? issueRows : issueRows.slice(0, ISSUES_SHOWN);
@@ -1399,7 +1397,8 @@ var GithubTab = ({ ctx: baseCtx }) => {
     await startTask(target.ref, target.kind, value);
     setTarget(null);
   };
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
+    await ctx.api("/refresh", {}, "POST").catch((e) => setNotice(e.message));
     asked.current.clear();
     setPrs({});
     loadStatus();
@@ -1424,10 +1423,13 @@ var GithubTab = ({ ctx: baseCtx }) => {
     if (nextPage) void load(nextPage);
   };
   if (!status) return null;
-  if (!status.configured || !status.repos.length) return /* @__PURE__ */ jsx10(NotSetUp, { status, onCheck: handleRecheck });
+  if (!status.configured) return /* @__PURE__ */ jsx10(NotSetUp, { status, onCheck: handleRecheck });
   const targetItem = target ? items.find((i) => i.ref === target.ref) : void 0;
   const targetPr = target ? prs[target.ref] : void 0;
-  const first = active[0] ?? status.repos[0];
+  const shownRepos = repos.length || status.explicit ? active : status.repos;
+  const first = status.explicit || shownRepos.length === 1 ? shownRepos[0] : void 0;
+  const scopeName = first ?? (shownRepos.length ? `${shownRepos.length} repositories` : "your repositories");
+  const webUrl = `https://${status.account?.host ?? "github.com"}`;
   const filters = [quick.involvesMe && login ? "involves me" : "", quick.reviewRequested ? "review requested" : "", quick.agentCrew ? "opened by agent-crew" : ""].filter(Boolean);
   const rowFor = (i) => /* @__PURE__ */ jsx10(
     GithubRow,
@@ -1450,7 +1452,7 @@ var GithubTab = ({ ctx: baseCtx }) => {
         status,
         rate,
         syncedAt,
-        repos: active,
+        repo: first,
         prs: items.filter((i) => i.type === "pr").length,
         issues: items.filter((i) => i.type === "issue").length,
         loading,
@@ -1501,13 +1503,14 @@ var GithubTab = ({ ctx: baseCtx }) => {
       },
       e.repo
     )),
-    !loaded && loading && /* @__PURE__ */ jsx10(Loading, { repo: first }),
+    notes.map((n) => /* @__PURE__ */ jsx10(Alert4, { type: "warning", showIcon: true, message: n }, n)),
+    !loaded && loading && /* @__PURE__ */ jsx10(Loading, { repo: scopeName }),
     loaded && !visible.length && /* @__PURE__ */ jsx10(
       Empty,
       {
-        repo: first,
+        repo: scopeName,
         filters,
-        url: `https://${status.account?.host ?? "github.com"}/${first}`,
+        url: first ? `${webUrl}/${first}` : `${webUrl}/issues`,
         onClear: quick.involvesMe ? handleClearInvolves : void 0
       }
     ),
@@ -1518,10 +1521,7 @@ var GithubTab = ({ ctx: baseCtx }) => {
         prRows.length
       ] }),
       prOpen && prRows.map(rowFor),
-      prOpen && /* @__PURE__ */ jsxs10(Foot, { children: [
-        /* @__PURE__ */ jsx10("a", { href: `https://${status.account?.host ?? "github.com"}/${first}/pulls`, target: "_blank", rel: "noreferrer", children: "all PRs on GitHub \u2197" }),
-        nextPage && /* @__PURE__ */ jsx10(LinkButton, { onClick: handleNext, children: "load more" })
-      ] })
+      prOpen && /* @__PURE__ */ jsx10(Foot, { children: /* @__PURE__ */ jsx10("a", { href: first ? `${webUrl}/${first}/pulls` : `${webUrl}/pulls`, target: "_blank", rel: "noreferrer", children: "all PRs on GitHub \u2197" }) })
     ] }),
     type !== "pr" && issueRows.length > 0 && /* @__PURE__ */ jsxs10(Section, { children: [
       /* @__PURE__ */ jsxs10(SectionHead, { onClick: toggleIssues, children: [
@@ -1535,6 +1535,11 @@ var GithubTab = ({ ctx: baseCtx }) => {
         issueRows.length - shownIssues.length,
         " more"
       ] }) })
+    ] }),
+    nextPage && // Outside the sections: the filters may leave them empty while later pages still have matches.
+    /* @__PURE__ */ jsxs10(Foot, { children: [
+      /* @__PURE__ */ jsx10("span", { children: "Only the most recently updated items are loaded. The filters apply to these." }),
+      /* @__PURE__ */ jsx10(LinkButton, { onClick: handleNext, children: "load more" })
     ] }),
     /* @__PURE__ */ jsx10(
       Drawer,
@@ -1572,7 +1577,7 @@ var GithubTab = ({ ctx: baseCtx }) => {
   ] });
 };
 
-// ../../.agent-crew/worktrees/agent-crew-plugin-github-20261124-d5c1e7/src/web.tsx
+// ../agent-crew-plugin-github-20261128-f64c94/src/web.tsx
 var web_default = defineWebPlugin({ Tab: GithubTab, NewTask: GithubNewTask });
 export {
   web_default as default
