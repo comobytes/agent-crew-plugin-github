@@ -1,4 +1,4 @@
-import { definePlugin } from '@agent-crew/plugin-sdk';
+import { definePlugin } from '@comobytes/agent-crew-sdk';
 import {
   toBaseUrlFromInput, toDraftFromItem, toDraftFromTask, toLineFromItem, toRepoFromInput, toReposFromSetting, toTextFromItem, toWebHostFromBase,
 } from './github.mappers.js';
