@@ -1,10 +1,10 @@
-import { definePlugin } from '@comobytes/agent-crew-sdk';
+import { definePlugin, type PluginDefinition } from '@comobytes/agent-crew-sdk';
 import {
-  toBaseUrlFromInput, toDraftFromItem, toDraftFromTask, toLineFromItem, toRepoFromInput, toReposFromSetting, toTextFromItem, toWebHostFromBase,
+  toBaseUrlFromInput, toDraftFromItem, toDraftFromTask, toLineFromItem, toRepoFromInput, toOrgsFromSetting, toReposFromSetting, toTextFromItem, toWebHostFromBase,
 } from './github.mappers.js';
 import { ghCliToken, type CliToken } from './github.cli.js';
 import { githubRepository } from './github.repository.js';
-import { createGithubService, type AuthMethod } from './github.service.js';
+import { createGithubService, type AuthMethod, type GithubService } from './github.service.js';
 import type {
   GhAfterFinish, GhFilterType, GhMatchResult, GhPrSummary, GhPrsResult, GhRunsResult, GhTaskContext, GhTaskKind, GhTaskLink, GhTaskRequest, GhTaskResult,
 } from './github.types.js';
@@ -36,14 +36,24 @@ const toBodyFromInput = (v: unknown): GhTaskRequest => {
   return { ref: String(b.ref ?? ''), kind, context, afterFinish };
 };
 
-export const createPlugin = (cliToken: CliToken) => definePlugin({
+/** `settingOptions` fills the multiselect settings. SDK 0.1.4 declares it; it is spelled out here while the plugin builds against 0.1.3. */
+type GithubPluginDefinition = PluginDefinition & {
+  settingOptions(key: string): Promise<{ options: { value: string }[]; truncated?: boolean }>;
+};
+
+export const createPlugin = (cliToken: CliToken): GithubPluginDefinition => {
+  let service: GithubService | undefined;
+  const definition: GithubPluginDefinition = {
   setup(ctx) {
     activeMethod = () => ctx.auth.method();
     activeSettings = () => ctx.settings.get();
     const github = createGithubService(githubRepository, () => ctx.settings.get(), Date.now, cliToken, activeMethod);
+    service = github;
 
     ctx.router
       .get('/status', () => github.status())
+      // Asks nothing of GitHub itself: it makes the following reads check again.
+      .post('/refresh', async () => { await github.refresh(); return { ok: true }; })
       .get('/items', (req) => github.list({
         repo: toQueryString(req.query.get('repo')), type: toTypeFromInput(req.query.get('type')),
         q: toQueryString(req.query.get('q')), page: Number(req.query.get('page')) || 1,
@@ -99,16 +109,17 @@ export const createPlugin = (cliToken: CliToken) => definePlugin({
     ctx.agentTools.add(
       {
         name: 'search',
-        description: 'Search open GitHub issues and pull requests. Use it to find tickets or PRs related to the task. Searches the repositories set in the plugin settings unless you pass repo.',
+        description: 'Search open GitHub issues and pull requests. Use it to find tickets or PRs related to the task. Searches the repositories and organizations of the plugin settings (everything the sign-in can access when both are empty) unless you pass repo.',
         input: {
           query: { type: 'string', description: 'Words to look for; empty lists the most recently updated', optional: true },
-          repo: { type: 'string', description: 'owner/repo to search instead of the configured ones', optional: true },
+          repo: { type: 'string', description: 'owner/repo to search instead', optional: true },
           type: { type: 'string', description: 'issue, pr or all (default all)', optional: true, enum: ['all', 'issue', 'pr'] },
         },
         handler: async (args) => {
           const r = await github.list({ repo: toQueryString(args.repo), type: toTypeFromInput(args.type), q: toQueryString(args.query) }, true);
           const lines = r.items.map(toLineFromItem);
           if (r.errors.length) lines.push('', ...r.errors.map((e) => `Could not read ${e.repo}: ${e.message}`));
+          if (r.notes.length) lines.push('', ...r.notes);
           if (r.nextPage) lines.push('', 'There are more results; narrow the query.');
           return lines.length ? lines.join('\n') : 'No open issues or pull requests found.';
         },
@@ -137,9 +148,15 @@ export const createPlugin = (cliToken: CliToken) => definePlugin({
     return createGithubService(githubRepository, activeSettings, Date.now, cliToken, () => method.kind as 'key' | 'cli').checkAuth(method.kind);
   },
 
+  async settingOptions(key) {
+    if (!service) throw new Error('The GitHub plugin is not running');
+    return service.settingOptions(key);
+  },
+
   async validateSettings(values) {
     toBaseUrlFromInput(values.baseUrl);
     toReposFromSetting(values.repos);
+    toOrgsFromSetting(values.organizations);
     const baseUrl = toBaseUrlFromInput(values.baseUrl);
     const token = String(values.token ?? '').trim() || (activeMethod() === 'cli' || activeMethod() === undefined ? await cliToken(toWebHostFromBase(baseUrl)) : undefined);
     if (!token) return;
@@ -147,6 +164,9 @@ export const createPlugin = (cliToken: CliToken) => definePlugin({
       await githubRepository.json({ baseUrl, token }, '/rate_limit');
     } catch (e) { throw new Error(`GitHub: ${(e as Error).message}`); }
   },
-});
+  };
+  // `definePlugin` returns its argument; it is typed as the narrower SDK definition.
+  return definePlugin(definition) as GithubPluginDefinition;
+};
 
 export default createPlugin(ghCliToken);

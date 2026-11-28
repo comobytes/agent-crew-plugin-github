@@ -40,6 +40,16 @@ export const toReposFromSetting = (v: unknown): string[] => {
   return [...seen.values()];
 };
 
+/** "acme, globex" → ["acme", "globex"]. Throws on something that is not an organization name. */
+export const toOrgsFromSetting = (v: unknown): string[] => {
+  const seen = new Map<string, string>();
+  for (const part of String(v ?? '').split(/[\s,]+/).filter(Boolean)) {
+    if (!/^[A-Za-z0-9_-]+$/.test(part)) throw new Error(`"${part}" is not an organization. Use organization names, separated by commas.`);
+    if (!seen.has(part.toLowerCase())) seen.set(part.toLowerCase(), part);
+  }
+  return [...seen.values()];
+};
+
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** The API base URL without a trailing slash. HTTPS only (HTTP for localhost), no credentials in the URL. */
@@ -113,6 +123,43 @@ export const fromRawListToItems = (raw: unknown, repo: string): GhItem[] => {
 export const fromRawSearchToItems = (raw: unknown, repo: string): GhItem[] => {
   if (!isRaw(raw) || !Array.isArray(raw.items)) throw unexpected('search');
   return raw.items.map((r) => fromRawItemToItem(r, repo));
+};
+
+/** A search over several repositories: each result says which one it is from. */
+export const fromRawGroupedSearchToResult = (raw: unknown): { items: GhItem[]; total: number; incomplete: boolean } => {
+  if (!isRaw(raw) || !Array.isArray(raw.items)) throw unexpected('search');
+  const items = raw.items.map((r) => {
+    const repo = toRepoFromInput(isRaw(r) ? str(r.repository_url).match(/\/repos\/([^/]+\/[^/]+)$/)?.[1] : '');
+    if (!repo) throw unexpected('search result');
+    return fromRawItemToItem(r, repo);
+  });
+  return { items, total: num(raw.total_count), incomplete: raw.incomplete_results === true };
+};
+
+/** A repository as the lookups see it. `openCount` counts open issues and pull requests together. */
+export type GhRepoInfo = { name: string; owner: string; openCount: number };
+
+export const fromRawListToRepoInfos = (raw: unknown): GhRepoInfo[] => {
+  if (!Array.isArray(raw)) throw unexpected('repositories');
+  return raw.map((r) => {
+    const name = toRepoFromInput(isRaw(r) ? r.full_name : undefined);
+    if (!name) throw unexpected('repository');
+    return { name, owner: name.split('/')[0], openCount: num((r as Raw).open_issues_count) };
+  });
+};
+
+/** The owners of the repositories that are organizations. */
+export const fromRawListToOrgOwners = (raw: unknown): string[] => {
+  if (!Array.isArray(raw)) throw unexpected('repositories');
+  return raw.flatMap((r) => (isRaw(r) && isRaw(r.owner) && r.owner.type === 'Organization' && str(r.owner.login) ? [str(r.owner.login)] : []));
+};
+
+export const fromRawListToOrgs = (raw: unknown): string[] => {
+  if (!Array.isArray(raw)) throw unexpected('organizations');
+  return raw.map((o) => {
+    if (!isRaw(o) || !str(o.login)) throw unexpected('organization');
+    return str(o.login);
+  });
 };
 
 export const fromRawListToComments = (raw: unknown): GhComment[] => {

@@ -59,20 +59,20 @@ type GithubHeaderProps = {
   status: GhStatus;
   rate?: GhRate;
   syncedAt?: number;
-  repos: string[];
+  /** The repository to name and link, when there is one. */
+  repo?: string;
   prs: number;
   issues: number;
   loading: boolean;
   onRefresh: () => void;
 };
 
-export const GithubHeader = ({ status, rate, syncedAt, repos, prs, issues, loading, onRefresh }: GithubHeaderProps) => {
+export const GithubHeader = ({ status, rate, syncedAt, repo, prs, issues, loading, onRefresh }: GithubHeaderProps) => {
   const host = status.account?.host ?? 'github.com';
-  const first = repos[0] ?? '';
   return (
     <Bar>
       <Title>
-        <Command>gh list --repo {first || '<owner/repo>'} --state open</Command>
+        <Command>{repo ? `gh list --repo ${repo} --state open` : 'gh search issues --include-prs --state open'}</Command>
         <Heading>GitHub · issues &amp; pull requests · {prs} PRs · {issues} issues</Heading>
       </Title>
       <Right>
@@ -88,7 +88,7 @@ export const GithubHeader = ({ status, rate, syncedAt, repos, prs, issues, loadi
         {rate && <Rate $low={rate.remaining < rate.limit * 0.1} title={`resets at ${new Date(rate.resetAt).toLocaleTimeString()}`}>{toRateText(rate)}</Rate>}
         {syncedAt && <Rate $low={false}>synced {toAgo(new Date(syncedAt).toISOString())}</Rate>}
         <Button size="small" loading={loading} onClick={onRefresh}>refresh</Button>
-        <Button size="small" href={`https://${host}/${first}`} target="_blank" rel="noreferrer">open in GitHub ↗</Button>
+        <Button size="small" href={`https://${host}/${repo ?? 'issues'}`} target="_blank" rel="noreferrer">open in GitHub ↗</Button>
       </Right>
     </Bar>
   );

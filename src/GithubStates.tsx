@@ -52,7 +52,7 @@ export const NotSetUp = ({ status, onCheck }: NotSetUpProps) => (
     <Steps>
       <li><b>API base URL</b>: https://api.github.com, or https://HOSTNAME/api/v3 for GitHub Enterprise.</li>
       <li><b>Token</b>: leave it empty to use <code>gh auth login</code>, or paste a fine-grained token with read access to Issues, Pull requests, Contents and Checks.</li>
-      <li><b>Repositories</b>: <code>owner/repo</code>, comma separated{status.repos.length ? ` (now: ${status.repos.join(', ')})` : ''}.</li>
+      <li><b>Organizations</b> and <b>Repositories</b> are optional. Leave both empty to see everything your sign-in can access.</li>
     </Steps>
     <Actions>
       <Button type="primary" onClick={onCheck}>check again</Button>
@@ -85,13 +85,13 @@ export const Empty = ({ repo, filters, url, onClear }: EmptyProps) => (
 
 type RepoErrorProps = { repo: string; message: string; onRemove: () => void };
 
-/** A repository that cannot be read. The others still load, so this is a warning, not a stop. */
+/** A repository or organization that cannot be read. The others still load, so this is a warning, not a stop. */
 export const RepoError = ({ repo, message, onRemove }: RepoErrorProps) => (
   <Alert
     type="warning"
     showIcon
     message={`${repo}: ${message}`}
-    action={<Button size="small" onClick={onRemove}>hide repo</Button>}
+    action={<Button size="small" onClick={onRemove}>hide</Button>}
   />
 );
 

@@ -33,6 +33,14 @@ var toReposFromSetting = (v) => {
   }
   return [...seen.values()];
 };
+var toOrgsFromSetting = (v) => {
+  const seen = /* @__PURE__ */ new Map();
+  for (const part of String(v ?? "").split(/[\s,]+/).filter(Boolean)) {
+    if (!/^[A-Za-z0-9_-]+$/.test(part)) throw new Error(`"${part}" is not an organization. Use organization names, separated by commas.`);
+    if (!seen.has(part.toLowerCase())) seen.set(part.toLowerCase(), part);
+  }
+  return [...seen.values()];
+};
 var LOCAL_HOSTS = /* @__PURE__ */ new Set(["localhost", "127.0.0.1", "[::1]"]);
 var toBaseUrlFromInput = (v) => {
   const raw = String(v ?? "").trim() || DEFAULT_BASE_URL;
@@ -106,6 +114,34 @@ var fromRawListToItems = (raw, repo) => {
 var fromRawSearchToItems = (raw, repo) => {
   if (!isRaw(raw) || !Array.isArray(raw.items)) throw unexpected("search");
   return raw.items.map((r) => fromRawItemToItem(r, repo));
+};
+var fromRawGroupedSearchToResult = (raw) => {
+  if (!isRaw(raw) || !Array.isArray(raw.items)) throw unexpected("search");
+  const items = raw.items.map((r) => {
+    const repo = toRepoFromInput(isRaw(r) ? str(r.repository_url).match(/\/repos\/([^/]+\/[^/]+)$/)?.[1] : "");
+    if (!repo) throw unexpected("search result");
+    return fromRawItemToItem(r, repo);
+  });
+  return { items, total: num(raw.total_count), incomplete: raw.incomplete_results === true };
+};
+var fromRawListToRepoInfos = (raw) => {
+  if (!Array.isArray(raw)) throw unexpected("repositories");
+  return raw.map((r) => {
+    const name = toRepoFromInput(isRaw(r) ? r.full_name : void 0);
+    if (!name) throw unexpected("repository");
+    return { name, owner: name.split("/")[0], openCount: num(r.open_issues_count) };
+  });
+};
+var fromRawListToOrgOwners = (raw) => {
+  if (!Array.isArray(raw)) throw unexpected("repositories");
+  return raw.flatMap((r) => isRaw(r) && isRaw(r.owner) && r.owner.type === "Organization" && str(r.owner.login) ? [str(r.owner.login)] : []);
+};
+var fromRawListToOrgs = (raw) => {
+  if (!Array.isArray(raw)) throw unexpected("organizations");
+  return raw.map((o) => {
+    if (!isRaw(o) || !str(o.login)) throw unexpected("organization");
+    return str(o.login);
+  });
 };
 var fromRawListToComments = (raw) => {
   if (!Array.isArray(raw)) throw unexpected("comments");
@@ -319,8 +355,8 @@ var run = (host) => new Promise((resolve) => {
     resolve(token || void 0);
   });
 });
-var ghCliToken = async (host) => {
-  const hit = cache.get(host);
+var ghCliToken = async (host, fresh = false) => {
+  const hit = fresh ? void 0 : cache.get(host);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.token;
   const token = await run(host);
   cache.set(host, { at: Date.now(), token });
@@ -340,6 +376,9 @@ var ALLOWED = [
   new RegExp(`^/repos/${SEG}/${SEG}/pulls/\\d+/reviews$`),
   new RegExp(`^/repos/${SEG}/${SEG}/pulls/\\d+/comments$`),
   /^\/user$/,
+  /^\/user\/repos$/,
+  /^\/user\/orgs$/,
+  /^\/orgs\/[A-Za-z0-9_-]+\/repos$/,
   new RegExp(`^/repos/${SEG}/${SEG}/commits/[0-9a-fA-F]{7,64}/check-runs$`),
   /^\/search\/issues$/,
   /^\/rate_limit$/
@@ -379,7 +418,7 @@ var toErrorFromResponse = (status, headers, apiMessage) => {
       return new Error(`GitHub answered ${status}${apiMessage ? `: ${apiMessage}` : ""}`);
   }
 };
-async function get(conn, path, query, accept) {
+async function get(conn, path, query, accept, etag) {
   if (!ALLOWED.some((re) => re.test(path))) throw new Error(`Refusing to request ${path}`);
   const url = new URL(`${conn.baseUrl}${path}`);
   for (const [k, v] of Object.entries(query)) url.searchParams.set(k, String(v));
@@ -389,13 +428,19 @@ async function get(conn, path, query, accept) {
       method: "GET",
       redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS2),
-      headers: { Authorization: `Bearer ${conn.token}`, Accept: accept, "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "agent-crew-github-plugin" }
+      headers: {
+        Authorization: `Bearer ${conn.token}`,
+        Accept: accept,
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "agent-crew-github-plugin",
+        ...etag ? { "If-None-Match": etag } : {}
+      }
     });
   } catch (e) {
     const timedOut = e.name === "TimeoutError" || e.name === "AbortError";
     throw new Error(redact(timedOut ? `GitHub did not answer within ${TIMEOUT_MS2 / 1e3} seconds` : `Could not reach GitHub at ${url.host}: ${e.message}`, conn.token));
   }
-  if (res.ok) return res;
+  if (res.ok || etag && res.status === 304) return res;
   let message = "";
   try {
     message = String((await res.json()).message ?? "");
@@ -404,20 +449,78 @@ async function get(conn, path, query, accept) {
   throw new Error(redact(toErrorFromResponse(res.status, res.headers, message).message, conn.token));
 }
 var githubRepository = {
-  async json(conn, path, query = {}) {
-    const res = await get(conn, path, query, "application/vnd.github+json");
+  async json(conn, path, query = {}, etag) {
+    const res = await get(conn, path, query, "application/vnd.github+json", etag);
+    if (res.status === 304) return { data: void 0, notModified: true, rate: toRateFromHeaders(res.headers) };
     let data;
     try {
       data = await res.json();
     } catch {
       throw new Error("Unexpected response from GitHub (not JSON). Is the API base URL right?");
     }
-    return { data, nextPage: toNextPageFromLink(res.headers.get("link")), rate: toRateFromHeaders(res.headers) };
+    return { data, nextPage: toNextPageFromLink(res.headers.get("link")), rate: toRateFromHeaders(res.headers), etag: res.headers.get("etag") ?? void 0 };
   },
   async text(conn, path, query, accept) {
     return (await get(conn, path, query, accept)).text();
   }
 };
+
+// src/github.cache.ts
+import { createHash } from "node:crypto";
+var MAX_ENTRIES = 300;
+var MAX_CHARS = 3e7;
+var toCacheIdentity = (conn) => `${conn.baseUrl}|${createHash("sha256").update(conn.token).digest("hex")}`;
+function createGithubCache(repo, now, maxEntries = MAX_ENTRIES, maxChars = MAX_CHARS) {
+  const entries = /* @__PURE__ */ new Map();
+  const pending = /* @__PURE__ */ new Map();
+  let chars = 0;
+  let generation = 0;
+  const drop = (key) => {
+    chars -= entries.get(key)?.chars ?? 0;
+    entries.delete(key);
+  };
+  const keep = (key, entry) => {
+    drop(key);
+    if (entry.chars > maxChars) return;
+    entries.set(key, entry);
+    chars += entry.chars;
+    for (const oldest of entries.keys()) {
+      if (entries.size <= maxEntries && chars <= maxChars) break;
+      drop(oldest);
+    }
+  };
+  const fetchEntry = async (key, conn, path, query, hit) => {
+    const started = generation;
+    const res = await repo.json(conn, path, query, hit?.etag);
+    const checkedAt = now();
+    const entry = res.notModified && hit ? { ...hit, checkedAt, at: checkedAt } : { data: res.data, nextPage: res.nextPage, etag: res.etag, chars: JSON.stringify(res.data ?? null).length, checkedAt, at: checkedAt };
+    keep(key, started === generation ? entry : { ...entry, at: -Infinity });
+    return entry;
+  };
+  return {
+    async json(conn, path, query, ttl) {
+      const key = `${toCacheIdentity(conn)}|${path}|${JSON.stringify(query)}`;
+      const hit = entries.get(key);
+      if (hit && now() - hit.at < ttl) {
+        keep(key, hit);
+        return hit;
+      }
+      const running = pending.get(key);
+      if (running) return running;
+      const request = fetchEntry(key, conn, path, query, hit).finally(() => {
+        if (pending.get(key) === request) pending.delete(key);
+      });
+      pending.set(key, request);
+      return request;
+    },
+    /** Manual refresh: everything is rechecked with GitHub on its next use. ETags are kept, so unchanged answers stay cheap. */
+    expire() {
+      generation++;
+      pending.clear();
+      for (const e of entries.values()) e.at = -Infinity;
+    }
+  };
+}
 
 // src/github.service.ts
 var NO_TOKEN = "Set your GitHub token in Settings \u2192 Plugins \u2192 GitHub, or log in with the GitHub CLI: gh auth login.";
@@ -434,7 +537,18 @@ var CI_CACHE_MAX = 300;
 var REPO_CONCURRENCY = 4;
 var PR_CONCURRENCY = 4;
 var MAX_PR_BATCH = 40;
-var ACCOUNT_TTL_MS = 10 * 6e4;
+var LIST_TTL_MS = 6e4;
+var LOOKUP_TTL_MS = 10 * 6e4;
+var MAX_LOOKUP_PAGES = 10;
+var GROUP_PAGE_SIZE = 50;
+var SEARCH_RESULT_LIMIT = 1e3;
+var MAX_GROUP_PAGE = SEARCH_RESULT_LIMIT / GROUP_PAGE_SIZE;
+var QUALIFIERS_PER_SEARCH = 30;
+var MAX_SEARCHES = 6;
+var count = (n) => n.toLocaleString("en-US");
+var uniqueByCase = (names) => [...new Map(names.map((n) => [n.toLowerCase(), n])).values()];
+var chunk = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+var toOrgMessage = (message) => /^Not found/.test(message) ? "The organization does not exist, or the token cannot see it. A fine-grained token covers one owner, and single sign-on may need to authorize the token." : message;
 async function mapLimit(items, limit, fn) {
   const out = new Array(items.length);
   let next = 0;
@@ -450,18 +564,18 @@ async function mapLimit(items, limit, fn) {
 function createGithubService(rawRepo, getSettings, now = Date.now, cliToken = async () => void 0, getMethod = () => void 0) {
   const ciCache = /* @__PURE__ */ new Map();
   const prCache = /* @__PURE__ */ new Map();
-  let rate;
-  let syncedAt;
-  let account;
+  let seen;
   const repo = {
-    json: async (c, path, query) => {
-      const res = await rawRepo.json(c, path, query);
-      if (res.rate) rate = res.rate;
-      syncedAt = now();
+    json: async (c, path, query, etag) => {
+      const res = await rawRepo.json(c, path, query, etag);
+      if (res.rate && path !== "/search/issues") seen = { identity: toCacheIdentity(c), rate: res.rate };
       return res;
     },
     text: (c, path, query, accept) => rawRepo.text(c, path, query, accept)
   };
+  const cache2 = createGithubCache(repo, now);
+  const rateOf = (c) => seen?.identity === toCacheIdentity(c) ? seen.rate : void 0;
+  const refKey = (c, r) => `${toCacheIdentity(c)}|${toStringFromRef(r).toLowerCase()}`;
   const NO_TOKEN_OF = { key: NO_KEY, cli: NO_CLI, mcp: NO_TOKEN, none: NO_TOKEN };
   const tokenFor = async (baseUrl) => {
     const method = getMethod();
@@ -477,6 +591,7 @@ function createGithubService(rawRepo, getSettings, now = Date.now, cliToken = as
     return { baseUrl, token };
   };
   const configuredRepos = () => toReposFromSetting(getSettings().repos);
+  const configuredOrgs = () => toOrgsFromSetting(getSettings().organizations);
   const refOf = (input) => toRefFromInput(input, toWebHostFromBase(toBaseUrlFromInput(getSettings().baseUrl)));
   const base = (r) => `/repos/${r.repo}`;
   const pages = async (c, path, query, maxPages, toList) => {
@@ -490,21 +605,143 @@ function createGithubService(rawRepo, getSettings, now = Date.now, cliToken = as
       page = res.nextPage;
     }
   };
+  const lookup = async (c, path, query, toList) => {
+    const all = [];
+    let page = 1;
+    for (; ; ) {
+      const res = await cache2.json(c, path, { ...query, per_page: 100, page }, LOOKUP_TTL_MS);
+      all.push(...toList(res.data));
+      if (!res.nextPage) return { all, truncated: false };
+      if (page >= MAX_LOOKUP_PAGES) return { all, truncated: true };
+      page = res.nextPage;
+    }
+  };
+  const ownRepos = (c, toList) => lookup(c, "/user/repos", { sort: "pushed" }, toList);
+  const memberOrgs = (c) => lookup(c, "/user/orgs", {}, fromRawListToOrgs);
+  const accountOf = async (c) => {
+    try {
+      return fromRawUserToAccount((await cache2.json(c, "/user", {}, LOOKUP_TTL_MS)).data, toWebHostFromBase(c.baseUrl));
+    } catch {
+      return void 0;
+    }
+  };
+  const orgScope = async (c, orgs, repos) => {
+    const found = await mapLimit(orgs, REPO_CONCURRENCY, async (org) => {
+      try {
+        return { org, ...await lookup(c, `/orgs/${org}/repos`, { type: "all", sort: "pushed" }, fromRawListToRepoInfos) };
+      } catch (e) {
+        return { org, all: [], truncated: false, error: toOrgMessage(e.message) };
+      }
+    });
+    const read = found.filter((f) => f.error === void 0);
+    const covered = new Set(read.map((f) => f.org.toLowerCase()));
+    return {
+      explicit: false,
+      repos: uniqueByCase([...repos, ...read.flatMap((f) => f.all.map((r) => r.name))]),
+      qualifiers: [...read.map((f) => `org:${f.org}`), ...repos.filter((r) => !covered.has(r.split("/")[0].toLowerCase())).map((r) => `repo:${r}`)],
+      complete: read.every((f) => !f.truncated),
+      errors: found.flatMap((f) => f.error !== void 0 ? [{ repo: f.org, message: f.error }] : []),
+      notes: read.filter((f) => f.truncated).map((f) => `Only the ${count(f.all.length)} most recently pushed repositories of ${f.org} are listed.`)
+    };
+  };
+  const everythingScope = async (c) => {
+    const [mine, account, orgs] = await Promise.all([
+      ownRepos(c, fromRawListToRepoInfos),
+      accountOf(c),
+      // Some tokens may not list organizations; their repositories are then named one by one.
+      memberOrgs(c).then((r) => r.all, () => [])
+    ]);
+    const owners = new Map(orgs.map((o) => [o.toLowerCase(), `org:${o}`]));
+    if (account) owners.set(account.login.toLowerCase(), `user:${account.login}`);
+    const byOwner = new Set(mine.truncated ? owners.values() : []);
+    const single = [];
+    for (const r of mine.all) {
+      const owner = owners.get(r.owner.toLowerCase());
+      if (owner) byOwner.add(owner);
+      else if (r.openCount > 0) single.push(`repo:${r.name}`);
+    }
+    return {
+      explicit: false,
+      repos: mine.all.map((r) => r.name),
+      qualifiers: [...byOwner, ...single],
+      complete: !mine.truncated,
+      errors: [],
+      notes: mine.truncated ? [`Only the ${count(mine.all.length)} most recently pushed repositories are listed. Choose repositories or organizations in the settings to cover others.`] : []
+    };
+  };
+  const scopeOf = async (c) => {
+    const repos = configuredRepos();
+    const orgs = configuredOrgs();
+    if (orgs.length) return orgScope(c, orgs, repos);
+    if (repos.length) return { explicit: true, repos, qualifiers: [], complete: true, errors: [], notes: [] };
+    return everythingScope(c);
+  };
   const listOne = async (c, repoName, o) => {
     const query = { per_page: PAGE_SIZE, page: o.page };
     if (o.q) {
       const kind2 = o.type === "pr" ? " is:pr" : o.type === "issue" ? " is:issue" : "";
-      const res2 = await repo.json(c, "/search/issues", { ...query, q: `${o.q} repo:${repoName} is:open${kind2}`, sort: "updated", order: "desc" });
-      return { items: fromRawSearchToItems(res2.data, repoName), next: !!res2.nextPage };
+      const res2 = await cache2.json(c, "/search/issues", { ...query, q: `${o.q} repo:${repoName} is:open${kind2}`, sort: "updated", order: "desc" }, LIST_TTL_MS);
+      return { items: fromRawSearchToItems(res2.data, repoName), next: !!res2.nextPage, checkedAt: res2.checkedAt };
     }
-    const res = o.type === "pr" ? await repo.json(c, `/repos/${repoName}/pulls`, { ...query, state: "open", sort: "updated", direction: "desc" }) : await repo.json(c, `/repos/${repoName}/issues`, { ...query, state: "open", sort: "updated", direction: "desc" });
+    const path = `/repos/${repoName}/${o.type === "pr" ? "pulls" : "issues"}`;
+    const res = await cache2.json(c, path, { ...query, state: "open", sort: "updated", direction: "desc" }, LIST_TTL_MS);
     const items = fromRawListToItems(res.data, repoName);
-    return { items: o.type === "issue" ? items.filter((i) => i.type === "issue") : items, next: !!res.nextPage };
+    return { items: o.type === "issue" ? items.filter((i) => i.type === "issue") : items, next: !!res.nextPage, checkedAt: res.checkedAt };
+  };
+  const listEach = async (c, targets, o) => {
+    const results = await mapLimit(targets, REPO_CONCURRENCY, async (r) => {
+      try {
+        return { repo: r, ...await listOne(c, r, o) };
+      } catch (e) {
+        return { repo: r, error: e.message };
+      }
+    });
+    const out = { items: [], errors: [], next: false, notes: [], checkedAt: [] };
+    for (const r of results) {
+      if (r.error !== void 0) out.errors.push({ repo: r.repo, message: r.error });
+      else {
+        out.items.push(...r.items);
+        out.next ||= r.next;
+        out.checkedAt.push(r.checkedAt);
+      }
+    }
+    return out;
+  };
+  const listTogether = async (c, qualifiers, allowed, o) => {
+    const groups = chunk(qualifiers, QUALIFIERS_PER_SEARCH);
+    const kind2 = o.type === "pr" ? "is:pr" : o.type === "issue" ? "is:issue" : "";
+    const results = await mapLimit(groups.slice(0, MAX_SEARCHES), REPO_CONCURRENCY, async (group) => {
+      try {
+        const q = [o.q, ...group, "is:open", kind2].filter(Boolean).join(" ");
+        const res = await cache2.json(c, "/search/issues", { q, sort: "updated", order: "desc", per_page: GROUP_PAGE_SIZE, page: o.page }, LIST_TTL_MS);
+        return { ...fromRawGroupedSearchToResult(res.data), next: !!res.nextPage, checkedAt: res.checkedAt };
+      } catch (e) {
+        return { error: e.message };
+      }
+    });
+    const out = { items: [], errors: [], next: false, notes: [], checkedAt: [] };
+    const failed = [];
+    for (const r of results) {
+      if (r.error !== void 0) {
+        failed.push(r.error);
+        continue;
+      }
+      out.items.push(...r.items.filter((i) => !allowed || allowed.has(i.repo.toLowerCase())));
+      out.next ||= r.next;
+      out.checkedAt.push(r.checkedAt);
+      if (r.total > SEARCH_RESULT_LIMIT) out.notes.push(`GitHub search returns at most ${count(SEARCH_RESULT_LIMIT)} results. Search or choose repositories to narrow the list.`);
+      if (r.incomplete) out.notes.push("GitHub returned incomplete search results. Some items may be missing.");
+    }
+    if (failed.length && failed.length === results.length) throw new Error(failed[0]);
+    out.errors.push(...[...new Set(failed)].map((message) => ({ repo: "search", message })));
+    if (groups.length > MAX_SEARCHES) out.notes.push("Too many repositories to search at once: the least recently pushed ones are left out. Choose repositories or organizations to cover them.");
+    out.notes = [...new Set(out.notes)];
+    return out;
   };
   const checks = async (input) => {
     const c = await conn();
     const r = refOf(input);
-    const key = `${c.baseUrl}|${toStringFromRef(r).toLowerCase()}`;
+    const key = refKey(c, r);
     const hit = ciCache.get(key);
     if (hit && now() - hit.at < CI_TTL_MS) return hit.value;
     const head = fromRawPullToHead((await repo.json(c, `${base(r)}/pulls/${r.number}`)).data);
@@ -514,20 +751,9 @@ function createGithubService(rawRepo, getSettings, now = Date.now, cliToken = as
     ciCache.set(key, { at: now(), value });
     return value;
   };
-  const accountOf = async () => {
-    const host = toWebHostFromBase(toBaseUrlFromInput(getSettings().baseUrl));
-    if (account && account.host === host && now() - account.at < ACCOUNT_TTL_MS) return account.value;
-    try {
-      const value = fromRawUserToAccount((await repo.json(await conn(), "/user")).data, host);
-      account = { host, at: now(), value };
-      return value;
-    } catch {
-      return void 0;
-    }
-  };
   const prSummary = async (r) => {
     const c = await conn();
-    const key = `${c.baseUrl}|${toStringFromRef(r).toLowerCase()}`;
+    const key = refKey(c, r);
     const hit = prCache.get(key);
     if (hit && now() - hit.at < CI_TTL_MS) return hit.value;
     const pull = (await repo.json(c, `${base(r)}/pulls/${r.number}`)).data;
@@ -555,57 +781,87 @@ function createGithubService(rawRepo, getSettings, now = Date.now, cliToken = as
       let repos = [];
       try {
         repos = configuredRepos();
+        configuredOrgs();
         toBaseUrlFromInput(getSettings().baseUrl);
       } catch (e) {
         return { configured: false, error: e.message, repos: [] };
       }
+      let c;
       try {
-        await conn();
+        c = await conn();
       } catch (e) {
         return { configured: false, error: e.message, repos };
       }
-      return { configured: true, repos, account: await accountOf(), rate, syncedAt };
+      const account = await accountOf(c);
+      const scope = await scopeOf(c).catch(() => void 0);
+      return { configured: true, repos: scope?.repos ?? repos, explicit: scope?.explicit ?? false, account, rate: rateOf(c) };
     },
     /**
-     * Open issues and PRs of the configured repositories (or one of them). A repository that fails is reported in
-     * `errors`; the others still list. `anyRepo` lets the agent tool search a repository that is not in the settings.
+     * Open issues and PRs of the repositories in scope, or of some of them. A repository or organization that fails is
+     * reported in `errors`; the others still list. `anyRepo` lets the agent tool search a repository outside the scope.
      */
     async list(o = {}, anyRepo = false) {
       const c = await conn();
+      const wanted = o.repo?.split(",").map((part) => {
+        const name = toRepoFromInput(part);
+        if (!name) throw new Error(`"${part}" is not a repository (owner/repo)`);
+        return name;
+      });
+      const type = o.type ?? "all";
+      const q = toSearchTextFromInput(o.q);
+      const toPage = (max) => Math.min(Math.max(Math.trunc(o.page ?? 1) || 1, 1), max);
       const configured = configuredRepos();
-      let targets = configured;
-      if (o.repo) {
-        targets = o.repo.split(",").map((part) => {
-          const wanted = toRepoFromInput(part);
-          if (!wanted) throw new Error(`"${part}" is not a repository (owner/repo)`);
-          const known = configured.find((r) => r.toLowerCase() === wanted.toLowerCase());
-          if (!known && !anyRepo) throw new Error(`${wanted} is not in the repository list of the GitHub plugin settings`);
-          return known ?? wanted;
+      const isConfigured = (name) => configured.some((r) => r.toLowerCase() === name.toLowerCase());
+      const scope = anyRepo && wanted && !wanted.every(isConfigured) ? void 0 : await scopeOf(c);
+      let targets = wanted ?? [];
+      if (wanted && scope) {
+        targets = wanted.map((name) => {
+          const known = scope.repos.find((r) => r.toLowerCase() === name.toLowerCase());
+          if (!known && !anyRepo) throw new Error(`${name} is not in the repository list of the GitHub plugin settings`);
+          return known ?? name;
         });
       }
-      if (!targets.length) throw new Error("No repositories are set. Add owner/repo values in Settings \u2192 Plugins \u2192 GitHub.");
-      const type = o.type ?? "all";
-      const page = Math.min(Math.max(Math.trunc(o.page ?? 1) || 1, 1), MAX_LIST_PAGE);
-      const q = toSearchTextFromInput(o.q);
-      const results = await mapLimit(targets, REPO_CONCURRENCY, async (r) => {
-        try {
-          return { repo: r, error: void 0, ...await listOne(c, r, { type, q, page }) };
-        } catch (e) {
-          return { repo: r, items: [], next: false, error: e.message };
-        }
+      const together = !!scope && !scope.explicit;
+      const maxPage = together ? MAX_GROUP_PAGE : MAX_LIST_PAGE;
+      const page = toPage(maxPage);
+      const options = { type, q, page };
+      let listed;
+      if (!together) listed = await listEach(c, wanted ? targets : scope.repos, options);
+      else if (wanted) listed = await listTogether(c, targets.map((r) => `repo:${r}`), new Set(targets.map((r) => r.toLowerCase())), options);
+      else listed = await listTogether(c, scope.qualifiers, scope.complete ? new Set(scope.repos.map((r) => r.toLowerCase())) : void 0, options);
+      listed.items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      return {
+        items: listed.items,
+        errors: [...wanted ? [] : scope?.errors ?? [], ...listed.errors],
+        nextPage: listed.next && page < maxPage ? page + 1 : void 0,
+        rate: rateOf(c),
+        notes: [...wanted ? [] : scope?.notes ?? [], ...listed.notes],
+        syncedAt: listed.checkedAt.length ? Math.min(...listed.checkedAt) : void 0
+      };
+    },
+    /** The choices of the Repositories and Organizations settings, from what the sign-in can see. */
+    async settingOptions(key) {
+      const c = await conn();
+      const toResult = (names, truncated) => ({
+        options: uniqueByCase(names).sort((a, b) => a.localeCompare(b)).map((value) => ({ value })),
+        ...truncated ? { truncated } : {}
       });
-      const items = [];
-      const errors = [];
-      let more = false;
-      for (const r of results) {
-        if (r.error !== void 0) errors.push({ repo: r.repo, message: r.error });
-        else {
-          items.push(...r.items);
-          more ||= r.next;
-        }
+      if (key === "repos") {
+        const r = await ownRepos(c, fromRawListToRepoInfos);
+        return toResult(r.all.map((x) => x.name), r.truncated);
       }
-      items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-      return { items, errors, nextPage: more && page < MAX_LIST_PAGE ? page + 1 : void 0, rate };
+      if (key !== "organizations") throw new Error(`There are no choices for "${key}"`);
+      const [member, owners] = await Promise.allSettled([memberOrgs(c), ownRepos(c, fromRawListToOrgOwners)]);
+      if (member.status === "rejected" && owners.status === "rejected") throw member.reason;
+      const lists = [member, owners].flatMap((r) => r.status === "fulfilled" ? [r.value] : []);
+      return toResult(lists.flatMap((l) => l.all), lists.some((l) => l.truncated));
+    },
+    /** Manual refresh: the next reads check GitHub again, including which account the `gh` login is. */
+    async refresh() {
+      cache2.expire();
+      prCache.clear();
+      ciCache.clear();
+      if (getMethod() !== "key") await cliToken(toWebHostFromBase(toBaseUrlFromInput(getSettings().baseUrl)), true);
     },
     /** The item with its body and comments. A failure to load comments is reported without losing the item. */
     async item(input) {
@@ -641,7 +897,7 @@ function createGithubService(rawRepo, getSettings, now = Date.now, cliToken = as
           out[toStringFromRef(r)] = { error: e.message };
         }
       });
-      return { prs: out, rate };
+      return { prs: out, rate: rateOf(await conn()) };
     },
     /** What a PR task is built from: the item, its branch and the context parts the user switched on. */
     async taskContext(input, kind2, want) {
@@ -748,111 +1004,125 @@ var toBodyFromInput = (v) => {
   const afterFinish = b.afterFinish === "push" ? "push" : "local";
   return { ref: String(b.ref ?? ""), kind: kind2, context, afterFinish };
 };
-var createPlugin = (cliToken) => definePlugin({
-  setup(ctx) {
-    activeMethod = () => ctx.auth.method();
-    activeSettings = () => ctx.settings.get();
-    const github = createGithubService(githubRepository, () => ctx.settings.get(), Date.now, cliToken, activeMethod);
-    ctx.router.get("/status", () => github.status()).get("/items", (req) => github.list({
-      repo: toQueryString(req.query.get("repo")),
-      type: toTypeFromInput(req.query.get("type")),
-      q: toQueryString(req.query.get("q")),
-      page: Number(req.query.get("page")) || 1
-    })).get("/item", (req) => github.item(req.query.get("ref"))).get("/item/files", (req) => github.files(req.query.get("ref"))).get("/item/checks", (req) => github.checks(req.query.get("ref"))).get("/prs", async (req) => {
-      const r = await github.prs(String(req.query.get("refs") ?? "").split(",").filter(Boolean));
-      const runs = ctx.runs.list();
-      for (const [ref, s] of Object.entries(r.prs)) {
-        if ("error" in s) continue;
-        const mine = s;
-        let link;
-        for (const run2 of runs) {
-          const [repoName, num2] = ref.toLowerCase().split("#");
-          const byUrl = !!run2.prUrl && run2.prUrl.toLowerCase().includes(`/${repoName}/pull/${num2}`);
-          if (byUrl || !!mine.branch && run2.branch === mine.branch) link = better(link, toLinkFromRun(run2));
+var createPlugin = (cliToken) => {
+  let service;
+  const definition = {
+    setup(ctx) {
+      activeMethod = () => ctx.auth.method();
+      activeSettings = () => ctx.settings.get();
+      const github = createGithubService(githubRepository, () => ctx.settings.get(), Date.now, cliToken, activeMethod);
+      service = github;
+      ctx.router.get("/status", () => github.status()).post("/refresh", async () => {
+        await github.refresh();
+        return { ok: true };
+      }).get("/items", (req) => github.list({
+        repo: toQueryString(req.query.get("repo")),
+        type: toTypeFromInput(req.query.get("type")),
+        q: toQueryString(req.query.get("q")),
+        page: Number(req.query.get("page")) || 1
+      })).get("/item", (req) => github.item(req.query.get("ref"))).get("/item/files", (req) => github.files(req.query.get("ref"))).get("/item/checks", (req) => github.checks(req.query.get("ref"))).get("/prs", async (req) => {
+        const r = await github.prs(String(req.query.get("refs") ?? "").split(",").filter(Boolean));
+        const runs = ctx.runs.list();
+        for (const [ref, s] of Object.entries(r.prs)) {
+          if ("error" in s) continue;
+          const mine = s;
+          let link;
+          for (const run2 of runs) {
+            const [repoName, num2] = ref.toLowerCase().split("#");
+            const byUrl = !!run2.prUrl && run2.prUrl.toLowerCase().includes(`/${repoName}/pull/${num2}`);
+            if (byUrl || !!mine.branch && run2.branch === mine.branch) link = better(link, toLinkFromRun(run2));
+          }
+          if (link) mine.task = link;
         }
-        if (link) mine.task = link;
-      }
-      return r;
-    }).get("/runs", () => {
-      const byRef = {};
-      for (const run2 of ctx.runs.list()) {
-        for (const l of run2.links ?? []) if (REF_LABEL.test(l.label)) byRef[l.label] = better(byRef[l.label], toLinkFromRun(run2));
-      }
-      return { byRef };
-    }).post("/task", async (req) => {
-      const t = toBodyFromInput(req.body);
-      if (t.kind === "issue") {
-        const { item } = await github.item(t.ref);
-        const match2 = await findLocalRepo(ctx.runs.list().map((r) => r.repoPath), item.repo, github.webHost());
-        return { repo: item.repo, localMatches: match2.matches, draft: { ...toDraftFromItem(item), ...match2.repoPath ? { repoPath: match2.repoPath } : {} } };
-      }
-      const c = await github.taskContext(t.ref, t.kind, t.context ?? {});
-      const match = await findLocalRepo(ctx.runs.list().map((r) => r.repoPath), c.item.repo, github.webHost());
-      const draft = toDraftFromTask(c.item, t.kind, c.branch, c.parts);
-      const onBranch = !!draft.branch;
-      return {
-        repo: c.item.repo,
-        localMatches: match.matches,
-        note: c.notes.length ? c.notes.join("; ") : void 0,
-        draft: { ...draft, ...match.repoPath ? { repoPath: match.repoPath } : {}, ...onBranch ? { afterFinish: t.afterFinish } : {} }
-      };
-    }).get("/match", async (req) => {
-      const repo = toRepoFromInput(req.query.get("repo"));
-      if (!repo) throw new Error("Not a repository (owner/repo)");
-      return findLocalRepo(ctx.runs.list().map((r) => r.repoPath), repo, github.webHost());
-    });
-    ctx.agentTools.add(
-      {
-        name: "search",
-        description: "Search open GitHub issues and pull requests. Use it to find tickets or PRs related to the task. Searches the repositories set in the plugin settings unless you pass repo.",
-        input: {
-          query: { type: "string", description: "Words to look for; empty lists the most recently updated", optional: true },
-          repo: { type: "string", description: "owner/repo to search instead of the configured ones", optional: true },
-          type: { type: "string", description: "issue, pr or all (default all)", optional: true, enum: ["all", "issue", "pr"] }
+        return r;
+      }).get("/runs", () => {
+        const byRef = {};
+        for (const run2 of ctx.runs.list()) {
+          for (const l of run2.links ?? []) if (REF_LABEL.test(l.label)) byRef[l.label] = better(byRef[l.label], toLinkFromRun(run2));
+        }
+        return { byRef };
+      }).post("/task", async (req) => {
+        const t = toBodyFromInput(req.body);
+        if (t.kind === "issue") {
+          const { item } = await github.item(t.ref);
+          const match2 = await findLocalRepo(ctx.runs.list().map((r) => r.repoPath), item.repo, github.webHost());
+          return { repo: item.repo, localMatches: match2.matches, draft: { ...toDraftFromItem(item), ...match2.repoPath ? { repoPath: match2.repoPath } : {} } };
+        }
+        const c = await github.taskContext(t.ref, t.kind, t.context ?? {});
+        const match = await findLocalRepo(ctx.runs.list().map((r) => r.repoPath), c.item.repo, github.webHost());
+        const draft = toDraftFromTask(c.item, t.kind, c.branch, c.parts);
+        const onBranch = !!draft.branch;
+        return {
+          repo: c.item.repo,
+          localMatches: match.matches,
+          note: c.notes.length ? c.notes.join("; ") : void 0,
+          draft: { ...draft, ...match.repoPath ? { repoPath: match.repoPath } : {}, ...onBranch ? { afterFinish: t.afterFinish } : {} }
+        };
+      }).get("/match", async (req) => {
+        const repo = toRepoFromInput(req.query.get("repo"));
+        if (!repo) throw new Error("Not a repository (owner/repo)");
+        return findLocalRepo(ctx.runs.list().map((r) => r.repoPath), repo, github.webHost());
+      });
+      ctx.agentTools.add(
+        {
+          name: "search",
+          description: "Search open GitHub issues and pull requests. Use it to find tickets or PRs related to the task. Searches the repositories and organizations of the plugin settings (everything the sign-in can access when both are empty) unless you pass repo.",
+          input: {
+            query: { type: "string", description: "Words to look for; empty lists the most recently updated", optional: true },
+            repo: { type: "string", description: "owner/repo to search instead", optional: true },
+            type: { type: "string", description: "issue, pr or all (default all)", optional: true, enum: ["all", "issue", "pr"] }
+          },
+          handler: async (args) => {
+            const r = await github.list({ repo: toQueryString(args.repo), type: toTypeFromInput(args.type), q: toQueryString(args.query) }, true);
+            const lines = r.items.map(toLineFromItem);
+            if (r.errors.length) lines.push("", ...r.errors.map((e) => `Could not read ${e.repo}: ${e.message}`));
+            if (r.notes.length) lines.push("", ...r.notes);
+            if (r.nextPage) lines.push("", "There are more results; narrow the query.");
+            return lines.length ? lines.join("\n") : "No open issues or pull requests found.";
+          }
         },
-        handler: async (args) => {
-          const r = await github.list({ repo: toQueryString(args.repo), type: toTypeFromInput(args.type), q: toQueryString(args.query) }, true);
-          const lines = r.items.map(toLineFromItem);
-          if (r.errors.length) lines.push("", ...r.errors.map((e) => `Could not read ${e.repo}: ${e.message}`));
-          if (r.nextPage) lines.push("", "There are more results; narrow the query.");
-          return lines.length ? lines.join("\n") : "No open issues or pull requests found.";
+        {
+          name: "get_item",
+          description: "Read one GitHub issue or pull request with its description and comments. Use it when the task mentions an issue or PR such as acme/web#12 or a GitHub link.",
+          input: { ref: { type: "string", description: "owner/repo#number, or the issue / pull request URL" } },
+          handler: async (args) => {
+            const r = await github.item(args.ref);
+            const note = r.commentsError ? `Comments could not be loaded: ${r.commentsError}` : r.commentsTruncated ? "More comments exist than are shown" : void 0;
+            return toTextFromItem(r.item, r.comments, note);
+          }
+        },
+        {
+          name: "get_pr_diff",
+          description: "Read the unified diff of a GitHub pull request. Use it to review a PR or to see exactly what it changes.",
+          input: { ref: { type: "string", description: "owner/repo#number, or the pull request URL" } },
+          handler: async (args) => github.diff(args.ref)
         }
-      },
-      {
-        name: "get_item",
-        description: "Read one GitHub issue or pull request with its description and comments. Use it when the task mentions an issue or PR such as acme/web#12 or a GitHub link.",
-        input: { ref: { type: "string", description: "owner/repo#number, or the issue / pull request URL" } },
-        handler: async (args) => {
-          const r = await github.item(args.ref);
-          const note = r.commentsError ? `Comments could not be loaded: ${r.commentsError}` : r.commentsTruncated ? "More comments exist than are shown" : void 0;
-          return toTextFromItem(r.item, r.comments, note);
-        }
-      },
-      {
-        name: "get_pr_diff",
-        description: "Read the unified diff of a GitHub pull request. Use it to review a PR or to see exactly what it changes.",
-        input: { ref: { type: "string", description: "owner/repo#number, or the pull request URL" } },
-        handler: async (args) => github.diff(args.ref)
+      );
+    },
+    async checkAuth(method) {
+      if (method.kind !== "key" && method.kind !== "cli") return { state: "off", title: "Not supported", reason: "not-configured" };
+      return createGithubService(githubRepository, activeSettings, Date.now, cliToken, () => method.kind).checkAuth(method.kind);
+    },
+    async settingOptions(key) {
+      if (!service) throw new Error("The GitHub plugin is not running");
+      return service.settingOptions(key);
+    },
+    async validateSettings(values) {
+      toBaseUrlFromInput(values.baseUrl);
+      toReposFromSetting(values.repos);
+      toOrgsFromSetting(values.organizations);
+      const baseUrl = toBaseUrlFromInput(values.baseUrl);
+      const token = String(values.token ?? "").trim() || (activeMethod() === "cli" || activeMethod() === void 0 ? await cliToken(toWebHostFromBase(baseUrl)) : void 0);
+      if (!token) return;
+      try {
+        await githubRepository.json({ baseUrl, token }, "/rate_limit");
+      } catch (e) {
+        throw new Error(`GitHub: ${e.message}`);
       }
-    );
-  },
-  async checkAuth(method) {
-    if (method.kind !== "key" && method.kind !== "cli") return { state: "off", title: "Not supported", reason: "not-configured" };
-    return createGithubService(githubRepository, activeSettings, Date.now, cliToken, () => method.kind).checkAuth(method.kind);
-  },
-  async validateSettings(values) {
-    toBaseUrlFromInput(values.baseUrl);
-    toReposFromSetting(values.repos);
-    const baseUrl = toBaseUrlFromInput(values.baseUrl);
-    const token = String(values.token ?? "").trim() || (activeMethod() === "cli" || activeMethod() === void 0 ? await cliToken(toWebHostFromBase(baseUrl)) : void 0);
-    if (!token) return;
-    try {
-      await githubRepository.json({ baseUrl, token }, "/rate_limit");
-    } catch (e) {
-      throw new Error(`GitHub: ${e.message}`);
     }
-  }
-});
+  };
+  return definePlugin(definition);
+};
 var server_default = createPlugin(ghCliToken);
 export {
   createPlugin,
