@@ -327,7 +327,7 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
           message={n}
         />
       ))}
-      {!loaded && loading && <Loading repo={scopeName} />}
+      {!loaded && loading && <Loading />}
       {loaded && !visible.length && (
         <Empty
           repo={scopeName}

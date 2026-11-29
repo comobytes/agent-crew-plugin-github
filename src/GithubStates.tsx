@@ -71,10 +71,13 @@ export const NotSetUp = ({ status, onCheck }: NotSetUpProps) => (
   </Box>
 );
 
-type LoadingProps = { repo: string };
-
-export const Loading = ({ repo }: LoadingProps) => (
-  <div>
+/** The list while its first page loads. The host themes the blocks. */
+export const Loading = () => (
+  <div
+    role="status"
+    aria-label="Loading"
+    aria-busy="true"
+  >
     <Skeleton
       active
       title
@@ -85,7 +88,6 @@ export const Loading = ({ repo }: LoadingProps) => (
       title
       paragraph={{ rows: 2 }}
     />
-    <Center>fetching {repo} · page 1</Center>
   </div>
 );
 
