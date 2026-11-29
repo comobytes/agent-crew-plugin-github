@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Drawer } from 'antd';
 import type { InputRef } from 'antd';
 import styled from 'styled-components';
-import type { WebPluginContext } from '@agent-crew/plugin-sdk/web';
+import type { WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import { GithubDetail } from './GithubDetail';
 import { GithubHeader } from './GithubHeader';
 import { GithubRow } from './GithubRow';
@@ -62,10 +62,9 @@ const LinkButton = styled.button`
   cursor: pointer;
 `;
 
-/** Optional host features. A host that has them can open a run and start a task on an existing branch; older hosts only have `newTask`. */
+/** `openRun` is not part of the SDK: without it the task links are labels. */
 type HostContext = WebPluginContext & {
   openRun?: (id: string) => void;
-  startTask?: (draft: GhTaskResult['draft']) => void;
 };
 
 const ISSUES_SHOWN = 10;
@@ -92,6 +91,7 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
   const [failure, setFailure] = useState<string | null>(null);
   const [rate, setRate] = useState<GhRate | undefined>();
   const [syncedAt, setSyncedAt] = useState<number | undefined>();
+  const [notes, setNotes] = useState<string[]>([]);
   const [prs, setPrs] = useState<Record<string, GhPrInfo>>({});
   const [runs, setRuns] = useState<Record<string, GhTaskLink>>({});
   const [selected, setSelected] = useState<string | null>(null);
@@ -111,7 +111,10 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
   useEffect(loadStatus, [loadStatus]);
 
   const active = useMemo(() => (repos.length ? repos : status?.repos ?? []).filter((r) => !hidden.includes(r)), [repos, status, hidden]);
-  const ready = !!status?.configured && !!status.repos.length;
+  // The server knows the scope, so repositories are only named to narrow it: a picked set, or a hidden one of the Repositories setting.
+  const narrowed = repos.length > 0 || (!!status?.explicit && active.length < status.repos.length);
+  const repoParam = narrowed ? active.join(',') : '';
+  const ready = !!status?.configured;
 
   const load = useCallback(async (page: number) => {
     const mine = ++request.current;
@@ -119,7 +122,7 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
     setFailure(null);
     try {
       const params = new URLSearchParams({ type: 'all', page: String(page) });
-      if (active.length) params.set('repo', active.join(','));
+      if (repoParam) params.set('repo', repoParam);
       if (q.trim()) params.set('q', q.trim());
       const r = await ctx.api<GhListResult>(`/items?${params}`);
       if (mine !== request.current) return;
@@ -127,7 +130,9 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
       setErrors(r.errors);
       setNextPage(r.nextPage);
       if (r.rate) setRate(r.rate);
-      setSyncedAt(Date.now());
+      setNotes((cur) => (page === 1 ? r.notes : [...new Set([...cur, ...r.notes])]));
+      // Cached answers keep the time GitHub last confirmed them; with more pages, the oldest one counts.
+      setSyncedAt((cur) => (page === 1 || !cur || !r.syncedAt ? r.syncedAt : Math.min(cur, r.syncedAt)));
       setLoaded(true);
     } catch (e) {
       // The last good list stays on screen: a rate limit or a bad answer must not blank the tab.
@@ -135,21 +140,9 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
     } finally {
       if (mine === request.current) setLoading(false);
     }
-  }, [ctx, active, q]);
+  }, [ctx, repoParam, q]);
 
   useEffect(() => { if (ready) { asked.current.clear(); void load(1); } }, [ready, load]);
-
-  // Rows show the PR's checks and review. They are asked in batches of a few, so a long list is not one request per row.
-  useEffect(() => {
-    const todo = items.filter((i) => i.type === 'pr' && !asked.current.has(i.ref)).map((i) => i.ref);
-    todo.forEach((r) => asked.current.add(r));
-    for (let at = 0; at < todo.length; at += PR_BATCH) {
-      const refs = todo.slice(at, at + PR_BATCH);
-      ctx.api<GhPrsResult>(`/prs?refs=${encodeURIComponent(refs.join(','))}`)
-        .then((r) => { setPrs((cur) => ({ ...cur, ...r.prs })); if (r.rate) setRate(r.rate); })
-        .catch((e: Error) => setPrs((cur) => ({ ...cur, ...Object.fromEntries(refs.map((r) => [r, { error: e.message }])) })));
-    }
-  }, [items, ctx]);
 
   // Which items have a task: read from the host's runs, so it survives a reload.
   const loadRuns = useCallback(() => { ctx.api<GhRunsResult>('/runs').then((r) => setRuns(r.byRef)).catch(() => undefined); }, [ctx]);
@@ -173,14 +166,30 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
   }, []);
 
   const login = status?.account?.login ?? '';
-  const noTasks = !ctx.newTask && !ctx.startTask;
+  const noTasks = !ctx.newTask;
   const visible = useMemo(() => toVisible(items, type, quick, login, prs), [items, type, quick, login, prs]);
   const counts = useMemo(() => toCounts(items, quick, login, prs), [items, quick, login, prs]);
+
+  // Rows show the PR's checks and review. They are asked in batches of a few, so a long list is not one request per row.
+  useEffect(() => {
+    // The "opened by agent-crew" filter reads the summaries, so it needs all of them.
+    const wanted = quick.agentCrew ? items : visible;
+    const todo = wanted.filter((i) => i.type === 'pr' && !asked.current.has(i.ref)).map((i) => i.ref);
+    todo.forEach((r) => asked.current.add(r));
+    for (let at = 0; at < todo.length; at += PR_BATCH) {
+      const refs = todo.slice(at, at + PR_BATCH);
+      ctx.api<GhPrsResult>(`/prs?refs=${encodeURIComponent(refs.join(','))}`)
+        .then((r) => { setPrs((cur) => ({ ...cur, ...r.prs })); if (r.rate) setRate(r.rate); })
+        .catch((e: Error) => setPrs((cur) => ({ ...cur, ...Object.fromEntries(refs.map((r) => [r, { error: e.message }])) })));
+    }
+  }, [items, visible, quick.agentCrew, ctx]);
+
   const prRows = visible.filter((i) => i.type === 'pr');
   const issueRows = visible.filter((i) => i.type === 'issue');
   const shownIssues = showAll ? issueRows : issueRows.slice(0, ISSUES_SHOWN);
 
-  const hand = (draft: GhTaskResult['draft']) => { (ctx.startTask ?? ctx.newTask)?.(draft); setTimeout(loadRuns, 2_000); };
+  /** Always through New Task: the user reviews the problem, which holds text other people wrote, and chooses the repository. */
+  const hand = (draft: GhTaskResult['draft']) => { ctx.newTask?.(draft); setTimeout(loadRuns, 2_000); };
   const startTask = async (ref: string, kind: GhTaskKind, value?: TaskConfirmValue) => {
     const r = await ctx.api<GhTaskResult>('/task', { ref, kind, ...(value ?? {}) }, 'POST');
     setNotice(r.note ? `Some context could not be read: ${r.note}` : r.localMatches ? null : `No local match for ${r.repo}. Choose the repository in New Task.`);
@@ -199,7 +208,10 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
     await startTask(target.ref, target.kind, value);
     setTarget(null);
   };
-  const handleRefresh = () => { asked.current.clear(); setPrs({}); loadStatus(); void load(1); loadRuns(); };
+  const handleRefresh = async () => {
+    await ctx.api('/refresh', {}, 'POST').catch((e: Error) => setNotice(e.message));
+    asked.current.clear(); setPrs({}); loadStatus(); void load(1); loadRuns();
+  };
   const handleRecheck = () => { setStatus(null); loadStatus(); };
   const handleQuick = (key: keyof GhQuick) => setQuick((c) => ({ ...c, [key]: !c[key] }));
   const handleHide = (repo: string) => () => setHidden((h) => [...h, repo]);
@@ -214,11 +226,15 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
   const handleNext = () => { if (nextPage) void load(nextPage); };
 
   if (!status) return null;
-  if (!status.configured || !status.repos.length) return <NotSetUp status={status} onCheck={handleRecheck} />;
+  if (!status.configured) return <NotSetUp status={status} onCheck={handleRecheck} />;
 
   const targetItem = target ? items.find((i) => i.ref === target.ref) : undefined;
   const targetPr = target ? prs[target.ref] : undefined;
-  const first = active[0] ?? status.repos[0];
+  // Links and captions name a repository when there is one to name: a single one, or the first of the Repositories setting.
+  const shownRepos = repos.length || status.explicit ? active : status.repos;
+  const first = status.explicit || shownRepos.length === 1 ? shownRepos[0] : undefined;
+  const scopeName = first ?? (shownRepos.length ? `${shownRepos.length} repositories` : 'your repositories');
+  const webUrl = `https://${status.account?.host ?? 'github.com'}`;
   const filters = [quick.involvesMe && login ? 'involves me' : '', quick.reviewRequested ? 'review requested' : '', quick.agentCrew ? 'opened by agent-crew' : ''].filter(Boolean);
   const rowFor = (i: GhItem) => (
     <GithubRow
@@ -240,7 +256,7 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
         status={status}
         rate={rate}
         syncedAt={syncedAt}
-        repos={active}
+        repo={first}
         prs={counts.pr}
         issues={counts.issue}
         loading={loading}
@@ -284,12 +300,13 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
           onRemove={handleHide(e.repo)}
         />
       ))}
-      {!loaded && loading && <Loading repo={first} />}
+      {notes.map((n) => <Alert key={n} type="warning" showIcon message={n} />)}
+      {!loaded && loading && <Loading repo={scopeName} />}
       {loaded && !visible.length && (
         <Empty
-          repo={first}
+          repo={scopeName}
           filters={filters}
-          url={`https://${status.account?.host ?? 'github.com'}/${first}`}
+          url={first ? `${webUrl}/${first}` : `${webUrl}/issues`}
           onClear={quick.involvesMe ? handleClearInvolves : undefined}
         />
       )}
@@ -299,8 +316,7 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
           {prOpen && prRows.map(rowFor)}
           {prOpen && (
             <Foot>
-              <a href={`https://${status.account?.host ?? 'github.com'}/${first}/pulls`} target="_blank" rel="noreferrer">all PRs on GitHub ↗</a>
-              {nextPage && <LinkButton onClick={handleNext}>load more</LinkButton>}
+              <a href={first ? `${webUrl}/${first}/pulls` : `${webUrl}/pulls`} target="_blank" rel="noreferrer">all PRs on GitHub ↗</a>
             </Foot>
           )}
         </Section>
@@ -313,6 +329,13 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
             <Foot><LinkButton onClick={handleMore}>+ show {issueRows.length - shownIssues.length} more</LinkButton></Foot>
           )}
         </Section>
+      )}
+      {nextPage && (
+        // Outside the sections: the filters may leave them empty while later pages still have matches.
+        <Foot>
+          <span>Only the most recently updated items are loaded. The filters apply to these.</span>
+          <LinkButton onClick={handleNext}>load more</LinkButton>
+        </Foot>
       )}
       <Drawer
         open={!!selected}
@@ -338,7 +361,6 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
           item={targetItem}
           kind={target.kind}
           branch={isSummary(targetPr) ? targetPr.branch : undefined}
-          hostBranches={typeof ctx.startTask === 'function'}
           onCancel={handleCancel}
           onStart={handleConfirm}
         />

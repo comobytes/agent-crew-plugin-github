@@ -60,14 +60,12 @@ type TaskConfirmProps = {
   item: GhItem;
   kind: GhTaskKind;
   branch?: string;
-  /** Whether the host can start a task on an existing branch and push it. Without it the draft only mentions the branch. */
-  hostBranches: boolean;
   onCancel: () => void;
   onStart: (value: TaskConfirmValue) => Promise<void>;
 };
 
 /** The confirm step for a PR task: the branch, what happens after, and what the agent gets to read. */
-export const TaskConfirm = ({ item, kind, branch, hostBranches, onCancel, onStart }: TaskConfirmProps) => {
+export const TaskConfirm = ({ item, kind, branch, onCancel, onStart }: TaskConfirmProps) => {
   const onBranch = kind !== 'new' && !!branch;
   const [context, setContext] = useState<GhTaskContext>(DEFAULT_CONTEXT[kind]);
   const [afterFinish, setAfterFinish] = useState<GhAfterFinish>(onBranch ? 'push' : 'local');
@@ -130,11 +128,11 @@ export const TaskConfirm = ({ item, kind, branch, hostBranches, onCancel, onStar
             ))}
           </div>
         </Field>
-        {onBranch && !hostBranches && (
+        {onBranch && (
           <Alert
             type="info"
             showIcon
-            message="This version of Agent Crew cannot check out an existing branch yet. The task is pre-filled and names the branch; pushing goes through Agent Crew's own Push."
+            message="Agent Crew cannot check out an existing branch from a plugin yet. The task is pre-filled and names the branch; pushing goes through Agent Crew's own Push."
           />
         )}
         {error && <Alert type="error" showIcon message={error} />}

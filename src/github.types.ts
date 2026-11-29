@@ -39,8 +39,19 @@ export type GhFilterType = 'all' | GhType;
 
 export type GhRate = { limit: number; remaining: number; resetAt: number };
 export type GhAccount = { login: string; avatar: string; host: string };
-export type GhStatus = { configured: boolean; error?: string; repos: string[]; account?: GhAccount; rate?: GhRate; syncedAt?: number };
-export type GhListResult = { items: GhItem[]; errors: { repo: string; message: string }[]; nextPage?: number; rate?: GhRate };
+/** `repos` is what the tab covers. `explicit`: it is exactly the Repositories setting (no organizations, not "everything"). */
+export type GhStatus = { configured: boolean; error?: string; repos: string[]; explicit?: boolean; account?: GhAccount; rate?: GhRate };
+export type GhListResult = {
+  items: GhItem[];
+  /** A repository or an organization that could not be read, by name. */
+  errors: { repo: string; message: string }[];
+  nextPage?: number;
+  rate?: GhRate;
+  /** Ways the answer is incomplete, to show to the user. */
+  notes: string[];
+  /** When the oldest part of this list was last checked with GitHub. */
+  syncedAt?: number;
+};
 export type GhItemResult = { item: GhItem; comments: GhComment[]; commentsTruncated: boolean; commentsError?: string };
 export type GhFilesResult = { files: GhFile[]; truncated: boolean };
 export type GhChecksResult = { ci: GhCi; checks: GhCheck[]; draft: boolean; truncated: boolean };

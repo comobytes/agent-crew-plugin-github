@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AutoComplete, Button, Flex, Tag, Typography } from 'antd';
-import type { NewTaskDraft, NewTaskProps } from '@agent-crew/plugin-sdk/web';
+import type { NewTaskDraft, NewTaskProps } from '@comobytes/agent-crew-sdk/web';
 import { toDraftFromItem } from './github.mappers';
 import type { GhItemResult, GhListResult, GhMatchResult, GhStatus } from './github.types';
 
@@ -21,7 +21,7 @@ export const GithubNewTask = ({ ctx, open, linked, onPick, onClear }: NewTaskPro
     setError(null);
     ctx.api<GhStatus>('/status').then(async (s) => {
       setStatus(s);
-      if (s.configured && s.repos.length) {
+      if (s.configured) {
         const r = await ctx.api<GhListResult>('/items').catch((e: Error) => { setError(e.message); return null; });
         setList(r?.items ?? []);
       }
