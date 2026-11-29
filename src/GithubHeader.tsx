@@ -1,5 +1,6 @@
 import { Button } from 'antd';
 import styled from 'styled-components';
+import { Chip } from './Chip';
 import { Avatar } from './GithubBits';
 import { BRAND } from './github.theme';
 import { toAgo, toRateText } from './github.view';
@@ -36,17 +37,6 @@ const Right = styled.div`
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
-`;
-
-const Chip = styled.span`
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  padding: 2px 8px;
-  border: 1px solid ${BRAND.line};
-  border-radius: 4px;
-  color: ${BRAND.text2};
-  font-size: 12px;
 `;
 
 const Rate = styled.span<{ $low: boolean }>`

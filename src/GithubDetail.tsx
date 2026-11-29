@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Button, Collapse, Spin, Tabs } from 'antd';
 import styled from 'styled-components';
 import type { WebPluginContext } from '@comobytes/agent-crew-sdk/web';
+import { Chip, StatusTag } from './Chip';
 import { FromTaskChip, Labels, StateIcon } from './GithubBits';
 import { BRAND } from './github.theme';
 import { isSummary, toAgo, toDuration, toPrimaryTask, type GhPrInfo } from './github.view';
@@ -19,13 +20,9 @@ const Head = styled.div`
   gap: 6px;
 `;
 
-const Pill = styled.span<{ $color: string }>`
+/** Keeps the state chip its own width in the column. */
+const StateChip = styled.div`
   align-self: flex-start;
-  padding: 0 8px;
-  border: 1px solid ${({ $color }) => $color};
-  border-radius: 10px;
-  color: ${({ $color }) => $color};
-  font-size: 11px;
 `;
 
 const Title = styled.h3`
@@ -219,9 +216,11 @@ export const GithubDetail = ({ ctx, itemRef, pr, task, noTasks, onStart, onOpenT
   return (
     <Panel>
       <Head>
-        <Pill $color={item.state === 'open' ? BRAND.ok : item.state === 'merged' ? BRAND.violet : BRAND.bad}>
-          <StateIcon item={item} /> {item.draft ? 'draft' : item.state}
-        </Pill>
+        <StateChip>
+          {item.state === 'merged'
+            ? <Chip tone="violet"><StateIcon item={item} /> merged</Chip>
+            : <StatusTag status={item.draft ? 'neutral' : item.state === 'open' ? 'ok' : 'bad'}><StateIcon item={item} /> {item.draft ? 'draft' : item.state}</StatusTag>}
+        </StateChip>
         <Muted>{item.ref}</Muted>
         <Title>{item.title}</Title>
         {summary && <Muted>{item.author} wants to merge <code>{summary.branch}</code> → <code>{summary.base}</code></Muted>}

@@ -26,7 +26,7 @@ const Page = styled.div`
 
 const Section = styled.section`
   border: 1px solid ${BRAND.line};
-  border-radius: 6px;
+  border-radius: var(--ac-radius-card, 8px);
   background: ${BRAND.panel};
 `;
 
