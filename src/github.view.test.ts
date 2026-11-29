@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GhItem, GhPrSummary } from './github.types.js';
-import { toAgo, toCounts, toDuration, toPrimaryTask, toRateText, toVisible } from './github.view.js';
+import { toAgo, toCounts, toDuration, toPrimaryTask, toRateText, toRepoLabel, toVisible } from './github.view.js';
 
 const item = (n: number, extra: Partial<GhItem> = {}): GhItem => ({
   ref: `a/b#${n}`, repo: 'a/b', number: n, type: 'pr', title: 't', author: 'bob', authorAvatar: '', labels: [], state: 'open', draft: false, url: '', comments: 0, updatedAt: '', body: '', assignees: [], reviewers: [], ...extra,
@@ -48,4 +48,12 @@ test('rate, age and duration texts', () => {
   assert.equal(toAgo('', now), '');
   assert.equal(toDuration('2026-01-01T00:00:00Z', '2026-01-01T00:01:05Z'), '1m 5s');
   assert.equal(toDuration('', ''), '');
+});
+
+test('the repo picker says "all N repos" with no selection and names the selection otherwise', () => {
+  assert.equal(toRepoLabel([], ['a/b', 'a/c', 'a/d']), 'all 3 repos');
+  assert.equal(toRepoLabel(['a/c', 'a/d'], ['a/b', 'a/c', 'a/d']), 'a/c +1');
+  assert.equal(toRepoLabel(['a/c'], ['a/b', 'a/c']), 'a/c');
+  assert.equal(toRepoLabel([], ['a/b']), 'a/b');
+  assert.equal(toRepoLabel([], []), '');
 });

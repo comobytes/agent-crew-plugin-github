@@ -175,6 +175,11 @@ var toPrimaryTask = (pr) => {
   }
   return { kind: "review", label: "review this PR", hint: "reads the diff and writes a report \xB7 nothing is posted" };
 };
+var toRepoLabel = (selected, all) => {
+  const shown = selected.length ? selected : all;
+  if (shown.length <= 1) return shown[0] ?? "";
+  return selected.length ? `${shown[0]} +${shown.length - 1}` : `all ${shown.length} repos`;
+};
 var toRateText = (rate) => rate ? `api ${rate.remaining.toLocaleString("en-US")}/${rate.limit.toLocaleString("en-US")}` : "";
 var toAgo = (iso, now = Date.now()) => {
   const t = Date.parse(iso);
@@ -917,10 +922,6 @@ var QUICK = [
   { key: "reviewRequested", label: "review requested" },
   { key: "agentCrew", label: "opened by agent-crew" }
 ];
-var repoLabel = (repos, all) => {
-  const shown = repos.length ? repos : all;
-  return shown.length > 1 ? `${shown[0]} +${shown.length - 1}` : shown[0] ?? "";
-};
 var GithubToolbar = forwardRef(({ allRepos, repos, type, counts, quick, search, onRepos, onType, onQuick, onSearch }, ref) => {
   const toggle = (key) => () => onQuick(key);
   return /* @__PURE__ */ jsxs7(Bar2, { children: [
@@ -930,8 +931,8 @@ var GithubToolbar = forwardRef(({ allRepos, repos, type, counts, quick, search, 
         mode: "multiple",
         allowClear: true,
         maxTagCount: 0,
-        maxTagPlaceholder: () => repoLabel(repos, allRepos),
-        placeholder: repoLabel([], allRepos),
+        maxTagPlaceholder: () => toRepoLabel(repos, allRepos),
+        placeholder: toRepoLabel([], allRepos),
         value: repos,
         onChange: (v) => onRepos(v),
         options: allRepos.map((r) => ({ value: r, label: r }))
@@ -1453,8 +1454,8 @@ var GithubTab = ({ ctx: baseCtx }) => {
         rate,
         syncedAt,
         repo: first,
-        prs: items.filter((i) => i.type === "pr").length,
-        issues: items.filter((i) => i.type === "issue").length,
+        prs: counts.pr,
+        issues: counts.issue,
         loading,
         onRefresh: handleRefresh
       }
