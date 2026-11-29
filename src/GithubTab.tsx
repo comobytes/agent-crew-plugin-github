@@ -226,7 +226,12 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
   const handleNext = () => { if (nextPage) void load(nextPage); };
 
   if (!status) return null;
-  if (!status.configured) return <NotSetUp status={status} onCheck={handleRecheck} />;
+  if (!status.configured) return (
+    <NotSetUp
+      status={status}
+      onCheck={handleRecheck}
+    />
+  );
 
   const targetItem = target ? items.find((i) => i.ref === target.ref) : undefined;
   const targetPr = target ? prs[target.ref] : undefined;
@@ -291,7 +296,13 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
           onClose={() => setNotice(null)}
         />
       )}
-      {noTasks && <Alert type="info" showIcon message="This version of Agent Crew cannot start a task from a plugin tab. Use New Task → GitHub instead." />}
+      {noTasks && (
+        <Alert
+          type="info"
+          showIcon
+          message="This version of Agent Crew cannot start a task from a plugin tab. Use New Task → GitHub instead."
+        />
+      )}
       {errors.filter((e) => !hidden.includes(e.repo)).map((e) => (
         <RepoError
           key={e.repo}
@@ -300,7 +311,14 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
           onRemove={handleHide(e.repo)}
         />
       ))}
-      {notes.map((n) => <Alert key={n} type="warning" showIcon message={n} />)}
+      {notes.map((n) => (
+        <Alert
+          key={n}
+          type="warning"
+          showIcon
+          message={n}
+        />
+      ))}
       {!loaded && loading && <Loading repo={scopeName} />}
       {loaded && !visible.length && (
         <Empty
@@ -316,7 +334,13 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
           {prOpen && prRows.map(rowFor)}
           {prOpen && (
             <Foot>
-              <a href={first ? `${webUrl}/${first}/pulls` : `${webUrl}/pulls`} target="_blank" rel="noreferrer">all PRs on GitHub ↗</a>
+              <a
+                href={first ? `${webUrl}/${first}/pulls` : `${webUrl}/pulls`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                all PRs on GitHub ↗
+              </a>
             </Foot>
           )}
         </Section>

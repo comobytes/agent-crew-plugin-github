@@ -8,7 +8,8 @@
     "build": "agent-crew-plugin build .",
     "watch": "agent-crew-plugin build . --watch",
     "test": "tsx --test \"src/**/*.test.ts\"",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "tools/lint/node_modules/.bin/eslint -c tools/lint/eslint.config.js src"
   },
   "devDependencies": {
     "@comobytes/agent-crew-sdk": "0.1.3",

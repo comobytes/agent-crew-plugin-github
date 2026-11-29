@@ -33,10 +33,20 @@ type FilterPillsProps<K extends string> = {
 
 /** The app's filter pills, for filters of which several can be on: native checkboxes, so Tab and Space work. */
 export const FilterPills = <K extends string>({ label, options, active, onToggle }: FilterPillsProps<K>) => (
-  <Row role="group" aria-label={label}>
+  <Row
+    role="group"
+    aria-label={label}
+  >
     {options.map((o) => (
-      <Pill key={o.key} $on={active[o.key]}>
-        <input type="checkbox" checked={active[o.key]} onChange={() => onToggle(o.key)} />
+      <Pill
+        key={o.key}
+        $on={active[o.key]}
+      >
+        <input
+          type="checkbox"
+          checked={active[o.key]}
+          onChange={() => onToggle(o.key)}
+        />
         {o.label}
       </Pill>
     ))}
