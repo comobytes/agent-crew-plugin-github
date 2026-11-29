@@ -1,4 +1,8 @@
-import { Alert, Button, Skeleton } from 'antd';
+import { Alert, Button } from 'antd';
+import { ButtonGroup } from '@comobytes/agent-crew-ui/ButtonGroup';
+import { CardSkeleton } from '@comobytes/agent-crew-ui/CardSkeleton';
+import { EmptyState } from '@comobytes/agent-crew-ui/EmptyState';
+import { SkeletonRegion } from '@comobytes/agent-crew-ui/Skeleton';
 import styled from 'styled-components';
 import { BRAND } from './github.theme';
 import type { GhStatus } from './github.types';
@@ -32,15 +36,6 @@ const Actions = styled.div`
   gap: 8px;
 `;
 
-const Center = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: center;
-  padding: 32px 16px;
-  color: ${BRAND.muted};
-`;
-
 type NotSetUpProps = { status: GhStatus; onCheck: () => void };
 
 /** Settings live in Toolkit → integrations; this tab only reads them, so it says what to fill in and re-checks. */
@@ -71,51 +66,41 @@ export const NotSetUp = ({ status, onCheck }: NotSetUpProps) => (
   </Box>
 );
 
-/** The list while its first page loads. The host themes the blocks. */
+/** The list while its first page loads. */
 export const Loading = () => (
-  <div
-    role="status"
-    aria-label="Loading"
-    aria-busy="true"
-  >
-    <Skeleton
-      active
-      title
-      paragraph={{ rows: 2 }}
-    />
-    <Skeleton
-      active
-      title
-      paragraph={{ rows: 2 }}
-    />
-  </div>
+  <SkeletonRegion>
+    <CardSkeleton lines={2} />
+    <CardSkeleton lines={2} />
+  </SkeletonRegion>
 );
 
 type EmptyProps = { repo: string; filters: string[]; url: string; onClear?: () => void };
 
 export const Empty = ({ repo, filters, url, onClear }: EmptyProps) => (
-  <Center>
-    <Heading>No open issues or pull requests</Heading>
-    <span>in {repo}{filters.length ? ` · ${filters.join(', ')} on` : ''}</span>
-    <Actions>
-      {onClear && (
+  <EmptyState
+    title="No open issues or pull requests"
+    help={<>in {repo}{filters.length ? ` · ${filters.join(', ')} on` : ''}</>}
+    action={(
+      <ButtonGroup>
+        {onClear && (
+          <Button
+            size="small"
+            onClick={onClear}
+          >
+            turn off involves me
+          </Button>
+        )}
         <Button
           size="small"
-          onClick={onClear}
+          href={url}
+          target="_blank"
+          rel="noreferrer"
         >
-          turn off involves me
+          open on GitHub
         </Button>
-      )}
-      <Button
-        size="small"
-        href={url}
-        target="_blank"
-        rel="noreferrer"
-      >
-        open on GitHub
-      </Button>
-    </Actions>
-  </Center>
+      </ButtonGroup>
+    )}
+  />
 );
 
 type RepoErrorProps = { repo: string; message: string; onRemove: () => void };

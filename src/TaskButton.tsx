@@ -1,7 +1,7 @@
 import { Button, Dropdown, Space, type MenuProps } from 'antd';
 import styled from 'styled-components';
 import type { MouseEvent } from 'react';
-import { IconButton } from './IconButton';
+import { IconButton } from '@comobytes/agent-crew-ui/IconButton';
 import { isSummary, toPrimaryTask, type GhPrInfo } from './github.view';
 import type { GhItem, GhTaskKind, GhTaskLink } from './github.types';
 

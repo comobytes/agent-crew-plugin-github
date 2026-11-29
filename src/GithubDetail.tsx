@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Alert, Button, Collapse, Tabs } from 'antd';
 import styled from 'styled-components';
 import type { WebPluginContext } from '@comobytes/agent-crew-sdk/web';
-import { Chip, StatusTag } from './Chip';
-import { FromTaskChip, Labels, StateIcon } from './GithubBits';
-import { DetailSkeleton } from './DetailSkeleton';
+import { Chip } from '@comobytes/agent-crew-ui/Chip';
+import { FromTaskChip, Labels, StateIcon, StatusTag } from './GithubBits';
+import { PanelSkeleton } from '@comobytes/agent-crew-ui/PanelSkeleton';
 import { BRAND } from './github.theme';
 import { isSummary, toAgo, toDuration, toPrimaryTask, type GhPrInfo } from './github.view';
 import type { GhChecksResult, GhFilesResult, GhItemResult, GhTaskKind, GhTaskLink } from './github.types';
@@ -132,7 +132,7 @@ export const GithubDetail = ({ ctx, itemRef, pr, task, noTasks, onStart, onOpenT
   const files = useSection<GhFilesResult>(ctx, isPr ? `/item/files?${q}` : null);
   const checks = useSection<GhChecksResult>(ctx, isPr ? `/item/checks?${q}` : null);
 
-  if (!main) return <DetailSkeleton block />;
+  if (!main) return <PanelSkeleton block={60} />;
   if (!main.data) return (
     <Alert
       type="error"
@@ -151,7 +151,7 @@ export const GithubDetail = ({ ctx, itemRef, pr, task, noTasks, onStart, onOpenT
 
   const checksTab = (
     <div>
-      {!checks && <DetailSkeleton />}
+      {!checks && <PanelSkeleton />}
       {checks?.error && (
         <Alert
           type="error"
@@ -189,7 +189,7 @@ export const GithubDetail = ({ ctx, itemRef, pr, task, noTasks, onStart, onOpenT
 
   const filesTab = (
     <div>
-      {!files && <DetailSkeleton />}
+      {!files && <PanelSkeleton />}
       {files?.error && (
         <Alert
           type="error"

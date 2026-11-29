@@ -2,7 +2,7 @@ import { forwardRef, useImperativeHandle, useRef, useState, type ChangeEvent, ty
 import { Input, Segmented, Select, type InputRef } from 'antd';
 import styled from 'styled-components';
 import { FilterPills } from './FilterPills';
-import { IconButton } from './IconButton';
+import { IconButton } from '@comobytes/agent-crew-ui/IconButton';
 import { toRepoLabel, type GhQuick } from './github.view';
 import type { GhFilterType } from './github.types';
 
@@ -87,7 +87,7 @@ export const GithubToolbar = forwardRef<InputRef, GithubToolbarProps>(({ allRepo
         suffix={text ? (
           <IconButton
             size={24}
-            type="text"
+            kind="text"
             label="Clear search"
             icon={<span aria-hidden="true">✕</span>}
             onMouseDown={(e) => e.preventDefault()}
