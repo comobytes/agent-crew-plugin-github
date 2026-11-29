@@ -137,7 +137,7 @@ const { useCallback, useEffect: useEffect4, useMemo, useRef: useRef3, useState: 
 const __shared_antd_5 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Alert: Alert4, Drawer } = __shared_antd_5;
 const __shared_styled_components_6 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled12 = __shared_styled_components_6.default ?? __shared_styled_components_6;
+const styled13 = __shared_styled_components_6.default ?? __shared_styled_components_6;
 
 // src/GithubDetail.tsx
 const __shared_react_7 = globalThis.__AGENT_CREW__.shared["react"];
@@ -723,58 +723,78 @@ var GithubDetail = ({ ctx, itemRef, pr, task, noTasks, onStart, onOpenTask }) =>
 const __shared_antd_15 = globalThis.__AGENT_CREW__.shared["antd"];
 const { Button: Button3 } = __shared_antd_15;
 const __shared_styled_components_16 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled5 = __shared_styled_components_16.default ?? __shared_styled_components_16;
-const __shared_react_jsx_runtime_17 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx5, jsxs: jsxs4 } = __shared_react_jsx_runtime_17;
-var Bar = styled5.div`
+const styled6 = __shared_styled_components_16.default ?? __shared_styled_components_16;
+
+// src/PageHeader.tsx
+const __shared_styled_components_17 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled5 = __shared_styled_components_17.default ?? __shared_styled_components_17;
+const __shared_react_jsx_runtime_18 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx5, jsxs: jsxs4 } = __shared_react_jsx_runtime_18;
+var Prompt = styled5.div`
+  font-size: 12px;
+  color: var(--ac-muted);
+  & > span { color: var(--ac-text); }
+`;
+var H1 = styled5.h1`
+  margin: 4px 0 0;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -1px;
+  color: var(--ac-text);
+  & > span { color: var(--ac-primary); }
+`;
+var Description = styled5.p`
+  margin: 4px 0 0;
+  color: var(--ac-text2);
+`;
+var PageHeader = ({ command, title, description }) => /* @__PURE__ */ jsxs4("div", { children: [
+  /* @__PURE__ */ jsxs4(Prompt, { children: [
+    "$ ",
+    /* @__PURE__ */ jsx5("span", { children: command })
+  ] }),
+  /* @__PURE__ */ jsxs4(H1, { children: [
+    title,
+    /* @__PURE__ */ jsx5("span", { children: "." })
+  ] }),
+  /* @__PURE__ */ jsx5(Description, { children: description })
+] });
+
+// src/GithubHeader.tsx
+const __shared_react_jsx_runtime_19 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx6, jsxs: jsxs5 } = __shared_react_jsx_runtime_19;
+var Bar = styled6.div`
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   align-items: center;
   justify-content: space-between;
 `;
-var Title2 = styled5.div`
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-`;
-var Command = styled5.code`
-  color: ${BRAND.muted};
-  font-family: ${BRAND.mono};
-  font-size: 12px;
-`;
-var Heading = styled5.span`
-  color: ${BRAND.text};
-  font-size: 15px;
-  font-weight: 600;
-`;
-var Right = styled5.div`
+var Right = styled6.div`
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
 `;
-var Rate = styled5.span`
+var Rate = styled6.span`
   color: ${({ $low }) => $low ? BRAND.warn : BRAND.muted};
   font-family: ${BRAND.mono};
   font-size: 12px;
 `;
 var GithubHeader = ({ status, rate, syncedAt, repo, prs, issues, loading, onRefresh }) => {
   const host = status.account?.host ?? "github.com";
-  return /* @__PURE__ */ jsxs4(Bar, { children: [
-    /* @__PURE__ */ jsxs4(Title2, { children: [
-      /* @__PURE__ */ jsx5(Command, { children: repo ? `gh list --repo ${repo} --state open` : "gh search issues --include-prs --state open" }),
-      /* @__PURE__ */ jsxs4(Heading, { children: [
-        "GitHub \xB7 issues & pull requests \xB7 ",
-        prs,
-        " PRs \xB7 ",
-        issues,
-        " issues"
-      ] })
-    ] }),
-    /* @__PURE__ */ jsxs4(Right, { children: [
-      status.account && /* @__PURE__ */ jsxs4(Chip, { children: [
-        /* @__PURE__ */ jsx5(
+  return /* @__PURE__ */ jsxs5(Bar, { children: [
+    /* @__PURE__ */ jsx6(
+      PageHeader,
+      {
+        command: "agent-crew --plugin --github",
+        title: "GitHub",
+        description: `Open pull requests and issues, each one click from a task \xB7 ${prs} PRs \xB7 ${issues} issues`
+      }
+    ),
+    /* @__PURE__ */ jsxs5(Right, { children: [
+      status.account && /* @__PURE__ */ jsxs5(Chip, { children: [
+        /* @__PURE__ */ jsx6(
           Avatar,
           {
             login: status.account.login,
@@ -785,7 +805,7 @@ var GithubHeader = ({ status, rate, syncedAt, repo, prs, issues, loading, onRefr
         " \xB7 ",
         host
       ] }),
-      rate && /* @__PURE__ */ jsx5(
+      rate && /* @__PURE__ */ jsx6(
         Rate,
         {
           $low: rate.remaining < rate.limit * 0.1,
@@ -793,11 +813,11 @@ var GithubHeader = ({ status, rate, syncedAt, repo, prs, issues, loading, onRefr
           children: toRateText(rate)
         }
       ),
-      syncedAt && /* @__PURE__ */ jsxs4(Rate, { $low: false, children: [
+      syncedAt && /* @__PURE__ */ jsxs5(Rate, { $low: false, children: [
         "synced ",
         toAgo(new Date(syncedAt).toISOString())
       ] }),
-      /* @__PURE__ */ jsx5(
+      /* @__PURE__ */ jsx6(
         Button3,
         {
           size: "small",
@@ -806,7 +826,7 @@ var GithubHeader = ({ status, rate, syncedAt, repo, prs, issues, loading, onRefr
           children: "refresh"
         }
       ),
-      /* @__PURE__ */ jsx5(
+      /* @__PURE__ */ jsx6(
         Button3,
         {
           size: "small",
@@ -821,21 +841,21 @@ var GithubHeader = ({ status, rate, syncedAt, repo, prs, issues, loading, onRefr
 };
 
 // src/GithubRow.tsx
-const __shared_styled_components_18 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled7 = __shared_styled_components_18.default ?? __shared_styled_components_18;
+const __shared_styled_components_20 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled8 = __shared_styled_components_20.default ?? __shared_styled_components_20;
 
 // src/TaskButton.tsx
-const __shared_antd_19 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Button: Button5, Dropdown, Space } = __shared_antd_19;
-const __shared_styled_components_20 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled6 = __shared_styled_components_20.default ?? __shared_styled_components_20;
+const __shared_antd_21 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Button: Button5, Dropdown, Space } = __shared_antd_21;
+const __shared_styled_components_22 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled7 = __shared_styled_components_22.default ?? __shared_styled_components_22;
 
 // src/IconButton.tsx
-const __shared_antd_21 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Button: Button4 } = __shared_antd_21;
-const __shared_react_jsx_runtime_22 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx6 } = __shared_react_jsx_runtime_22;
-var IconButton = ({ label, icon, size = 32, ...rest }) => /* @__PURE__ */ jsx6(
+const __shared_antd_23 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Button: Button4 } = __shared_antd_23;
+const __shared_react_jsx_runtime_24 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx7 } = __shared_react_jsx_runtime_24;
+var IconButton = ({ label, icon, size = 32, ...rest }) => /* @__PURE__ */ jsx7(
   Button4,
   {
     ...rest,
@@ -846,9 +866,9 @@ var IconButton = ({ label, icon, size = 32, ...rest }) => /* @__PURE__ */ jsx6(
 );
 
 // src/TaskButton.tsx
-const __shared_react_jsx_runtime_23 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx7, jsxs: jsxs5 } = __shared_react_jsx_runtime_23;
-var Group = styled6.span`
+const __shared_react_jsx_runtime_25 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx8, jsxs: jsxs6 } = __shared_react_jsx_runtime_25;
+var Group = styled7.span`
   display: inline-flex;
   flex: none;
 `;
@@ -875,7 +895,7 @@ var TaskButton = ({ item, pr, running, disabled, onStart, onOpenTask }) => {
       e.stopPropagation();
       onOpenTask?.(running);
     };
-    return /* @__PURE__ */ jsxs5(
+    return /* @__PURE__ */ jsxs6(
       Button5,
       {
         size: "small",
@@ -893,11 +913,11 @@ var TaskButton = ({ item, pr, running, disabled, onStart, onOpenTask }) => {
   const kinds = isPr ? [primary, ...PR_KINDS.filter((k) => k !== primary)] : [];
   const items = kinds.map((k) => ({
     key: k,
-    label: /* @__PURE__ */ jsxs5("span", { children: [
+    label: /* @__PURE__ */ jsxs6("span", { children: [
       KIND_LABEL[k],
       k === primary && isSummary(pr) ? " \xB7  suggested" : "",
-      /* @__PURE__ */ jsx7("br", {}),
-      /* @__PURE__ */ jsx7("small", { children: KIND_HINT[k] })
+      /* @__PURE__ */ jsx8("br", {}),
+      /* @__PURE__ */ jsx8("small", { children: KIND_HINT[k] })
     ] })
   }));
   const handleMenu = ({ key, domEvent }) => {
@@ -909,7 +929,7 @@ var TaskButton = ({ item, pr, running, disabled, onStart, onOpenTask }) => {
     onStart(item, primary);
   };
   const stop = (e) => e.stopPropagation();
-  if (!isPr) return /* @__PURE__ */ jsx7(Group, { onClick: stop, children: /* @__PURE__ */ jsx7(
+  if (!isPr) return /* @__PURE__ */ jsx8(Group, { onClick: stop, children: /* @__PURE__ */ jsx8(
     Button5,
     {
       size: "small",
@@ -918,8 +938,8 @@ var TaskButton = ({ item, pr, running, disabled, onStart, onOpenTask }) => {
       children: "\u25B6 task"
     }
   ) });
-  return /* @__PURE__ */ jsx7(Group, { onClick: stop, children: /* @__PURE__ */ jsxs5(Space.Compact, { children: [
-    /* @__PURE__ */ jsx7(
+  return /* @__PURE__ */ jsx8(Group, { onClick: stop, children: /* @__PURE__ */ jsxs6(Space.Compact, { children: [
+    /* @__PURE__ */ jsx8(
       Button5,
       {
         size: "small",
@@ -928,19 +948,19 @@ var TaskButton = ({ item, pr, running, disabled, onStart, onOpenTask }) => {
         children: "\u25B6 task"
       }
     ),
-    /* @__PURE__ */ jsx7(
+    /* @__PURE__ */ jsx8(
       Dropdown,
       {
         disabled,
         menu: { items, onClick: handleMenu },
         trigger: ["click"],
-        children: /* @__PURE__ */ jsx7(
+        children: /* @__PURE__ */ jsx8(
           IconButton,
           {
             size: 24,
             disabled,
             label: "More task options",
-            icon: /* @__PURE__ */ jsx7("span", { "aria-hidden": "true", children: "\u25BE" })
+            icon: /* @__PURE__ */ jsx8("span", { "aria-hidden": "true", children: "\u25BE" })
           }
         )
       }
@@ -949,9 +969,9 @@ var TaskButton = ({ item, pr, running, disabled, onStart, onOpenTask }) => {
 };
 
 // src/GithubRow.tsx
-const __shared_react_jsx_runtime_24 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx8, jsxs: jsxs6 } = __shared_react_jsx_runtime_24;
-var Row = styled7.div`
+const __shared_react_jsx_runtime_26 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx9, jsxs: jsxs7 } = __shared_react_jsx_runtime_26;
+var Row = styled8.div`
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr) auto;
   gap: 10px;
@@ -965,38 +985,38 @@ var Row = styled7.div`
     background: ${BRAND.panel2};
   }
 `;
-var Main = styled7.div`
+var Main = styled8.div`
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
 `;
-var Line = styled7.div`
+var Line = styled8.div`
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
   min-width: 0;
 `;
-var Title3 = styled7.span`
+var Title2 = styled8.span`
   color: ${BRAND.text};
   font-weight: 600;
   word-break: break-word;
 `;
-var Meta = styled7.span`
+var Meta = styled8.span`
   color: ${BRAND.muted};
   font-size: 12px;
 `;
-var Branch = styled7.code`
+var Branch = styled8.code`
   color: ${BRAND.text2};
   font-family: ${BRAND.mono};
   font-size: 12px;
 `;
-var Plus = styled7.span`
+var Plus = styled8.span`
   color: ${BRAND.diffAdd};
   font-size: 12px;
 `;
-var Minus = styled7.span`
+var Minus = styled8.span`
   color: ${BRAND.diffDel};
   font-size: 12px;
 `;
@@ -1006,43 +1026,43 @@ var GithubRow = ({ item, pr, task, selected, noTasks, onSelect, onStart, onOpenT
   const linked = summary?.task ?? task;
   const handleSelect = () => onSelect(item.ref);
   const comments = summary ? summary.comments + summary.reviewComments : item.comments;
-  return /* @__PURE__ */ jsxs6(
+  return /* @__PURE__ */ jsxs7(
     Row,
     {
       $selected: selected,
       onClick: handleSelect,
       children: [
-        /* @__PURE__ */ jsx8(
+        /* @__PURE__ */ jsx9(
           StateIcon,
           {
             item,
             draft
           }
         ),
-        /* @__PURE__ */ jsxs6(Main, { children: [
-          /* @__PURE__ */ jsxs6(Line, { children: [
-            /* @__PURE__ */ jsx8(Title3, { children: item.title }),
-            /* @__PURE__ */ jsx8(Labels, { item })
+        /* @__PURE__ */ jsxs7(Main, { children: [
+          /* @__PURE__ */ jsxs7(Line, { children: [
+            /* @__PURE__ */ jsx9(Title2, { children: item.title }),
+            /* @__PURE__ */ jsx9(Labels, { item })
           ] }),
-          /* @__PURE__ */ jsxs6(Line, { children: [
-            /* @__PURE__ */ jsxs6(Meta, { children: [
+          /* @__PURE__ */ jsxs7(Line, { children: [
+            /* @__PURE__ */ jsxs7(Meta, { children: [
               "#",
               item.number
             ] }),
-            /* @__PURE__ */ jsx8(
+            /* @__PURE__ */ jsx9(
               Avatar,
               {
                 login: item.author,
                 url: item.authorAvatar
               }
             ),
-            /* @__PURE__ */ jsx8(Meta, { children: item.author || "unknown" }),
-            summary && /* @__PURE__ */ jsxs6(Branch, { children: [
+            /* @__PURE__ */ jsx9(Meta, { children: item.author || "unknown" }),
+            summary && /* @__PURE__ */ jsxs7(Branch, { children: [
               summary.branch,
               " \u2192 ",
               summary.base
             ] }),
-            item.type === "pr" && summary?.task && /* @__PURE__ */ jsx8(
+            item.type === "pr" && summary?.task && /* @__PURE__ */ jsx9(
               FromTaskChip,
               {
                 task: summary.task,
@@ -1050,40 +1070,40 @@ var GithubRow = ({ item, pr, task, selected, noTasks, onSelect, onStart, onOpenT
               }
             )
           ] }),
-          item.type === "pr" && /* @__PURE__ */ jsxs6(Line, { children: [
-            /* @__PURE__ */ jsx8(ChecksChip, { pr }),
-            /* @__PURE__ */ jsx8(
+          item.type === "pr" && /* @__PURE__ */ jsxs7(Line, { children: [
+            /* @__PURE__ */ jsx9(ChecksChip, { pr }),
+            /* @__PURE__ */ jsx9(
               ReviewChip,
               {
                 pr,
                 draft
               }
             ),
-            summary && /* @__PURE__ */ jsxs6(Plus, { children: [
+            summary && /* @__PURE__ */ jsxs7(Plus, { children: [
               "+",
               summary.additions
             ] }),
-            summary && /* @__PURE__ */ jsxs6(Minus, { children: [
+            summary && /* @__PURE__ */ jsxs7(Minus, { children: [
               "\u2212",
               summary.deletions
             ] }),
-            summary && /* @__PURE__ */ jsxs6(Meta, { children: [
+            summary && /* @__PURE__ */ jsxs7(Meta, { children: [
               summary.changedFiles,
               " files"
             ] })
           ] }),
-          /* @__PURE__ */ jsxs6(Line, { children: [
-            /* @__PURE__ */ jsxs6(Meta, { children: [
+          /* @__PURE__ */ jsxs7(Line, { children: [
+            /* @__PURE__ */ jsxs7(Meta, { children: [
               "\u{1F4AC} ",
               comments
             ] }),
-            /* @__PURE__ */ jsxs6(Meta, { children: [
+            /* @__PURE__ */ jsxs7(Meta, { children: [
               "updated ",
               toAgo(item.updatedAt)
             ] })
           ] })
         ] }),
-        /* @__PURE__ */ jsx8(
+        /* @__PURE__ */ jsx9(
           TaskButton,
           {
             item,
@@ -1100,24 +1120,24 @@ var GithubRow = ({ item, pr, task, selected, noTasks, onSelect, onStart, onOpenT
 };
 
 // src/GithubToolbar.tsx
-const __shared_react_25 = globalThis.__AGENT_CREW__.shared["react"];
-const { forwardRef, useImperativeHandle, useRef, useState: useState3 } = __shared_react_25;
-const __shared_antd_26 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Input, Segmented, Select } = __shared_antd_26;
-const __shared_styled_components_27 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled9 = __shared_styled_components_27.default ?? __shared_styled_components_27;
+const __shared_react_27 = globalThis.__AGENT_CREW__.shared["react"];
+const { forwardRef, useImperativeHandle, useRef, useState: useState3 } = __shared_react_27;
+const __shared_antd_28 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Input, Segmented, Select } = __shared_antd_28;
+const __shared_styled_components_29 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled10 = __shared_styled_components_29.default ?? __shared_styled_components_29;
 
 // src/FilterPills.tsx
-const __shared_styled_components_28 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled8 = __shared_styled_components_28.default ?? __shared_styled_components_28;
-const __shared_react_jsx_runtime_29 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx9, jsxs: jsxs7 } = __shared_react_jsx_runtime_29;
-var Row2 = styled8.div`
+const __shared_styled_components_30 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled9 = __shared_styled_components_30.default ?? __shared_styled_components_30;
+const __shared_react_jsx_runtime_31 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx10, jsxs: jsxs8 } = __shared_react_jsx_runtime_31;
+var Row2 = styled9.div`
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 `;
-var Pill = styled8.label`
+var Pill = styled9.label`
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -1133,17 +1153,17 @@ var Pill = styled8.label`
   &:focus-within { outline: 2px solid ${BRAND.primary}; outline-offset: 2px; }
   & > input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 `;
-var FilterPills = ({ label, options, active, onToggle }) => /* @__PURE__ */ jsx9(
+var FilterPills = ({ label, options, active, onToggle }) => /* @__PURE__ */ jsx10(
   Row2,
   {
     role: "group",
     "aria-label": label,
-    children: options.map((o) => /* @__PURE__ */ jsxs7(
+    children: options.map((o) => /* @__PURE__ */ jsxs8(
       Pill,
       {
         $on: active[o.key],
         children: [
-          /* @__PURE__ */ jsx9(
+          /* @__PURE__ */ jsx10(
             "input",
             {
               type: "checkbox",
@@ -1160,18 +1180,18 @@ var FilterPills = ({ label, options, active, onToggle }) => /* @__PURE__ */ jsx9
 );
 
 // src/GithubToolbar.tsx
-const __shared_react_jsx_runtime_30 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx10, jsxs: jsxs8 } = __shared_react_jsx_runtime_30;
-var Bar2 = styled9.div`
+const __shared_react_jsx_runtime_32 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx11, jsxs: jsxs9 } = __shared_react_jsx_runtime_32;
+var Bar2 = styled10.div`
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 `;
-var RepoSelect = styled9(Select)`
+var RepoSelect = styled10(Select)`
   min-width: 200px;
 `;
-var SearchBox = styled9(Input)`
+var SearchBox = styled10(Input)`
   flex: 1 1 220px;
   max-width: 360px;
 `;
@@ -1196,8 +1216,8 @@ var GithubToolbar = forwardRef(({ allRepos, repos, type, counts, quick, search, 
     setText(e.target.value);
     if (!e.target.value && search) onSearch("");
   };
-  return /* @__PURE__ */ jsxs8(Bar2, { children: [
-    /* @__PURE__ */ jsx10(
+  return /* @__PURE__ */ jsxs9(Bar2, { children: [
+    /* @__PURE__ */ jsx11(
       RepoSelect,
       {
         mode: "multiple",
@@ -1210,7 +1230,7 @@ var GithubToolbar = forwardRef(({ allRepos, repos, type, counts, quick, search, 
         options: allRepos.map((r) => ({ value: r, label: r }))
       }
     ),
-    /* @__PURE__ */ jsx10(
+    /* @__PURE__ */ jsx11(
       Segmented,
       {
         value: type,
@@ -1222,30 +1242,30 @@ var GithubToolbar = forwardRef(({ allRepos, repos, type, counts, quick, search, 
         ]
       }
     ),
-    /* @__PURE__ */ jsx10(
+    /* @__PURE__ */ jsx11(
       SearchBox,
       {
         ref: input,
         prefix: "is:open",
         placeholder: "search  ( / )",
         value: text,
-        suffix: text ? /* @__PURE__ */ jsx10(
+        suffix: text ? /* @__PURE__ */ jsx11(
           IconButton,
           {
             size: 24,
             type: "text",
             label: "Clear search",
-            icon: /* @__PURE__ */ jsx10("span", { "aria-hidden": "true", children: "\u2715" }),
+            icon: /* @__PURE__ */ jsx11("span", { "aria-hidden": "true", children: "\u2715" }),
             onMouseDown: (e) => e.preventDefault(),
             onClick: clear
           }
-        ) : /* @__PURE__ */ jsx10("span", {}),
+        ) : /* @__PURE__ */ jsx11("span", {}),
         onPressEnter: (e) => onSearch(e.currentTarget.value),
         onBlur: searchOnBlur,
         onChange: changeText
       }
     ),
-    /* @__PURE__ */ jsx10(
+    /* @__PURE__ */ jsx11(
       FilterPills,
       {
         label: "Show",
@@ -1259,13 +1279,13 @@ var GithubToolbar = forwardRef(({ allRepos, repos, type, counts, quick, search, 
 GithubToolbar.displayName = "GithubToolbar";
 
 // src/GithubStates.tsx
-const __shared_antd_31 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert2, Button: Button6, Skeleton } = __shared_antd_31;
-const __shared_styled_components_32 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled10 = __shared_styled_components_32.default ?? __shared_styled_components_32;
-const __shared_react_jsx_runtime_33 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx11, jsxs: jsxs9 } = __shared_react_jsx_runtime_33;
-var Box2 = styled10.div`
+const __shared_antd_33 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Alert: Alert2, Button: Button6, Skeleton } = __shared_antd_33;
+const __shared_styled_components_34 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled11 = __shared_styled_components_34.default ?? __shared_styled_components_34;
+const __shared_react_jsx_runtime_35 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx12, jsxs: jsxs10 } = __shared_react_jsx_runtime_35;
+var Box2 = styled11.div`
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1276,21 +1296,21 @@ var Box2 = styled10.div`
   background: ${BRAND.panel};
   color: ${BRAND.text2};
 `;
-var Heading2 = styled10.div`
+var Heading = styled11.div`
   color: ${BRAND.text};
   font-size: 15px;
   font-weight: 600;
 `;
-var Steps = styled10.ol`
+var Steps = styled11.ol`
   margin: 0;
   padding-left: 18px;
   line-height: 1.7;
 `;
-var Actions2 = styled10.div`
+var Actions2 = styled11.div`
   display: flex;
   gap: 8px;
 `;
-var Center = styled10.div`
+var Center = styled11.div`
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1298,10 +1318,10 @@ var Center = styled10.div`
   padding: 32px 16px;
   color: ${BRAND.muted};
 `;
-var NotSetUp = ({ status, onCheck }) => /* @__PURE__ */ jsxs9(Box2, { children: [
-  /* @__PURE__ */ jsx11(Heading2, { children: "Connect GitHub to see issues and PRs here" }),
-  /* @__PURE__ */ jsx11("span", { children: "Fill these in at Settings \u2192 Plugins \u2192 GitHub, then check again." }),
-  status.error && /* @__PURE__ */ jsx11(
+var NotSetUp = ({ status, onCheck }) => /* @__PURE__ */ jsxs10(Box2, { children: [
+  /* @__PURE__ */ jsx12(Heading, { children: "Connect GitHub to see issues and PRs here" }),
+  /* @__PURE__ */ jsx12("span", { children: "Fill these in at Settings \u2192 Plugins \u2192 GitHub, then check again." }),
+  status.error && /* @__PURE__ */ jsx12(
     Alert2,
     {
       type: "warning",
@@ -1309,25 +1329,25 @@ var NotSetUp = ({ status, onCheck }) => /* @__PURE__ */ jsxs9(Box2, { children: 
       message: status.error
     }
   ),
-  /* @__PURE__ */ jsxs9(Steps, { children: [
-    /* @__PURE__ */ jsxs9("li", { children: [
-      /* @__PURE__ */ jsx11("b", { children: "API base URL" }),
+  /* @__PURE__ */ jsxs10(Steps, { children: [
+    /* @__PURE__ */ jsxs10("li", { children: [
+      /* @__PURE__ */ jsx12("b", { children: "API base URL" }),
       ": https://api.github.com, or https://HOSTNAME/api/v3 for GitHub Enterprise."
     ] }),
-    /* @__PURE__ */ jsxs9("li", { children: [
-      /* @__PURE__ */ jsx11("b", { children: "Token" }),
+    /* @__PURE__ */ jsxs10("li", { children: [
+      /* @__PURE__ */ jsx12("b", { children: "Token" }),
       ": leave it empty to use ",
-      /* @__PURE__ */ jsx11("code", { children: "gh auth login" }),
+      /* @__PURE__ */ jsx12("code", { children: "gh auth login" }),
       ", or paste a fine-grained token with read access to Issues, Pull requests, Contents and Checks."
     ] }),
-    /* @__PURE__ */ jsxs9("li", { children: [
-      /* @__PURE__ */ jsx11("b", { children: "Organizations" }),
+    /* @__PURE__ */ jsxs10("li", { children: [
+      /* @__PURE__ */ jsx12("b", { children: "Organizations" }),
       " and ",
-      /* @__PURE__ */ jsx11("b", { children: "Repositories" }),
+      /* @__PURE__ */ jsx12("b", { children: "Repositories" }),
       " are optional. Leave both empty to see everything your sign-in can access."
     ] })
   ] }),
-  /* @__PURE__ */ jsx11(Actions2, { children: /* @__PURE__ */ jsx11(
+  /* @__PURE__ */ jsx12(Actions2, { children: /* @__PURE__ */ jsx12(
     Button6,
     {
       type: "primary",
@@ -1336,8 +1356,8 @@ var NotSetUp = ({ status, onCheck }) => /* @__PURE__ */ jsxs9(Box2, { children: 
     }
   ) })
 ] });
-var Loading = ({ repo }) => /* @__PURE__ */ jsxs9("div", { children: [
-  /* @__PURE__ */ jsx11(
+var Loading = ({ repo }) => /* @__PURE__ */ jsxs10("div", { children: [
+  /* @__PURE__ */ jsx12(
     Skeleton,
     {
       active: true,
@@ -1345,7 +1365,7 @@ var Loading = ({ repo }) => /* @__PURE__ */ jsxs9("div", { children: [
       paragraph: { rows: 2 }
     }
   ),
-  /* @__PURE__ */ jsx11(
+  /* @__PURE__ */ jsx12(
     Skeleton,
     {
       active: true,
@@ -1353,21 +1373,21 @@ var Loading = ({ repo }) => /* @__PURE__ */ jsxs9("div", { children: [
       paragraph: { rows: 2 }
     }
   ),
-  /* @__PURE__ */ jsxs9(Center, { children: [
+  /* @__PURE__ */ jsxs10(Center, { children: [
     "fetching ",
     repo,
     " \xB7 page 1"
   ] })
 ] });
-var Empty = ({ repo, filters, url, onClear }) => /* @__PURE__ */ jsxs9(Center, { children: [
-  /* @__PURE__ */ jsx11(Heading2, { children: "No open issues or pull requests" }),
-  /* @__PURE__ */ jsxs9("span", { children: [
+var Empty = ({ repo, filters, url, onClear }) => /* @__PURE__ */ jsxs10(Center, { children: [
+  /* @__PURE__ */ jsx12(Heading, { children: "No open issues or pull requests" }),
+  /* @__PURE__ */ jsxs10("span", { children: [
     "in ",
     repo,
     filters.length ? ` \xB7 ${filters.join(", ")} on` : ""
   ] }),
-  /* @__PURE__ */ jsxs9(Actions2, { children: [
-    onClear && /* @__PURE__ */ jsx11(
+  /* @__PURE__ */ jsxs10(Actions2, { children: [
+    onClear && /* @__PURE__ */ jsx12(
       Button6,
       {
         size: "small",
@@ -1375,7 +1395,7 @@ var Empty = ({ repo, filters, url, onClear }) => /* @__PURE__ */ jsxs9(Center, {
         children: "turn off involves me"
       }
     ),
-    /* @__PURE__ */ jsx11(
+    /* @__PURE__ */ jsx12(
       Button6,
       {
         size: "small",
@@ -1387,13 +1407,13 @@ var Empty = ({ repo, filters, url, onClear }) => /* @__PURE__ */ jsxs9(Center, {
     )
   ] })
 ] });
-var RepoError = ({ repo, message, onRemove }) => /* @__PURE__ */ jsx11(
+var RepoError = ({ repo, message, onRemove }) => /* @__PURE__ */ jsx12(
   Alert2,
   {
     type: "warning",
     showIcon: true,
     message: `${repo}: ${message}`,
-    action: /* @__PURE__ */ jsx11(
+    action: /* @__PURE__ */ jsx12(
       Button6,
       {
         size: "small",
@@ -1406,14 +1426,14 @@ var RepoError = ({ repo, message, onRemove }) => /* @__PURE__ */ jsx11(
 var Failure = ({ message, onRetry, kept }) => {
   const limited = /rate limit/i.test(message);
   const reset = message.match(/resets at ([^.]+)\./)?.[1];
-  return /* @__PURE__ */ jsx11(
+  return /* @__PURE__ */ jsx12(
     Alert2,
     {
       type: limited ? "warning" : "error",
       showIcon: true,
       message,
       description: kept ? "Showing the last list that loaded." : void 0,
-      action: /* @__PURE__ */ jsx11(
+      action: /* @__PURE__ */ jsx12(
         Button6,
         {
           size: "small",
@@ -1426,31 +1446,31 @@ var Failure = ({ message, onRetry, kept }) => {
 };
 
 // src/TaskConfirm.tsx
-const __shared_react_34 = globalThis.__AGENT_CREW__.shared["react"];
-const { useEffect: useEffect3, useRef: useRef2, useState: useState4 } = __shared_react_34;
-const __shared_antd_35 = globalThis.__AGENT_CREW__.shared["antd"];
-const { Alert: Alert3, Checkbox, Modal, Radio } = __shared_antd_35;
-const __shared_styled_components_36 = globalThis.__AGENT_CREW__.shared["styled-components"];
-const styled11 = __shared_styled_components_36.default ?? __shared_styled_components_36;
-const __shared_react_jsx_runtime_37 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx12, jsxs: jsxs10 } = __shared_react_jsx_runtime_37;
-var Rows = styled11.div`
+const __shared_react_36 = globalThis.__AGENT_CREW__.shared["react"];
+const { useEffect: useEffect3, useRef: useRef2, useState: useState4 } = __shared_react_36;
+const __shared_antd_37 = globalThis.__AGENT_CREW__.shared["antd"];
+const { Alert: Alert3, Checkbox, Modal, Radio } = __shared_antd_37;
+const __shared_styled_components_38 = globalThis.__AGENT_CREW__.shared["styled-components"];
+const styled12 = __shared_styled_components_38.default ?? __shared_styled_components_38;
+const __shared_react_jsx_runtime_39 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx13, jsxs: jsxs11 } = __shared_react_jsx_runtime_39;
+var Rows = styled12.div`
   display: flex;
   flex-direction: column;
   gap: 14px;
 `;
-var Field = styled11.div`
+var Field = styled12.div`
   display: flex;
   flex-direction: column;
   gap: 6px;
 `;
-var Caption = styled11.span`
+var Caption = styled12.span`
   color: ${BRAND.muted};
   font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 `;
-var Branch2 = styled11.code`
+var Branch2 = styled12.code`
   color: ${BRAND.link};
   font-family: ${BRAND.mono};
   word-break: break-all;
@@ -1506,7 +1526,7 @@ var TaskConfirm = ({ item, kind: kind2, branch, onCancel, onStart }) => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  return /* @__PURE__ */ jsx12(
+  return /* @__PURE__ */ jsx13(
     Modal,
     {
       open: true,
@@ -1516,31 +1536,31 @@ var TaskConfirm = ({ item, kind: kind2, branch, onCancel, onStart }) => {
       onCancel,
       confirmLoading: busy,
       destroyOnHidden: true,
-      children: /* @__PURE__ */ jsxs10(Rows, { children: [
-        /* @__PURE__ */ jsxs10(Field, { children: [
-          /* @__PURE__ */ jsx12(Caption, { children: "branch" }),
-          onBranch ? /* @__PURE__ */ jsxs10("span", { children: [
-            /* @__PURE__ */ jsx12(Branch2, { children: branch }),
+      children: /* @__PURE__ */ jsxs11(Rows, { children: [
+        /* @__PURE__ */ jsxs11(Field, { children: [
+          /* @__PURE__ */ jsx13(Caption, { children: "branch" }),
+          onBranch ? /* @__PURE__ */ jsxs11("span", { children: [
+            /* @__PURE__ */ jsx13(Branch2, { children: branch }),
             " \xB7 the PR branch, checked out in a worktree, not a new branch"
-          ] }) : /* @__PURE__ */ jsx12("span", { children: "a new branch" })
+          ] }) : /* @__PURE__ */ jsx13("span", { children: "a new branch" })
         ] }),
-        onBranch && /* @__PURE__ */ jsxs10(Field, { children: [
-          /* @__PURE__ */ jsx12(Caption, { children: "after it finishes" }),
-          /* @__PURE__ */ jsxs10(
+        onBranch && /* @__PURE__ */ jsxs11(Field, { children: [
+          /* @__PURE__ */ jsx13(Caption, { children: "after it finishes" }),
+          /* @__PURE__ */ jsxs11(
             Radio.Group,
             {
               value: afterFinish,
               onChange: (e) => setAfterFinish(e.target.value),
               children: [
-                /* @__PURE__ */ jsx12(Radio, { value: "push", children: "push to the PR" }),
-                /* @__PURE__ */ jsx12(Radio, { value: "local", children: "keep local" })
+                /* @__PURE__ */ jsx13(Radio, { value: "push", children: "push to the PR" }),
+                /* @__PURE__ */ jsx13(Radio, { value: "local", children: "keep local" })
               ]
             }
           )
         ] }),
-        /* @__PURE__ */ jsxs10(Field, { children: [
-          /* @__PURE__ */ jsx12(Caption, { children: "context the agent gets" }),
-          /* @__PURE__ */ jsx12("div", { children: OPTIONS.filter((o) => item.type === "pr" || o.key === "body" || o.key === "comments").map((o) => /* @__PURE__ */ jsx12(
+        /* @__PURE__ */ jsxs11(Field, { children: [
+          /* @__PURE__ */ jsx13(Caption, { children: "context the agent gets" }),
+          /* @__PURE__ */ jsx13("div", { children: OPTIONS.filter((o) => item.type === "pr" || o.key === "body" || o.key === "comments").map((o) => /* @__PURE__ */ jsx13(
             Checkbox,
             {
               checked: context[o.key],
@@ -1550,7 +1570,7 @@ var TaskConfirm = ({ item, kind: kind2, branch, onCancel, onStart }) => {
             o.key
           )) })
         ] }),
-        onBranch && /* @__PURE__ */ jsx12(
+        onBranch && /* @__PURE__ */ jsx13(
           Alert3,
           {
             type: "info",
@@ -1558,7 +1578,7 @@ var TaskConfirm = ({ item, kind: kind2, branch, onCancel, onStart }) => {
             message: "Agent Crew cannot check out an existing branch from a plugin yet. The task is pre-filled and names the branch; pushing goes through Agent Crew's own Push."
           }
         ),
-        error && /* @__PURE__ */ jsx12(
+        error && /* @__PURE__ */ jsx13(
           Alert3,
           {
             type: "error",
@@ -1572,21 +1592,21 @@ var TaskConfirm = ({ item, kind: kind2, branch, onCancel, onStart }) => {
 };
 
 // src/GithubTab.tsx
-const __shared_react_jsx_runtime_38 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
-const { jsx: jsx13, jsxs: jsxs11 } = __shared_react_jsx_runtime_38;
+const __shared_react_jsx_runtime_40 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
+const { jsx: jsx14, jsxs: jsxs12 } = __shared_react_jsx_runtime_40;
 var PR_BATCH = 10;
 var RUNS_POLL_MS = 15e3;
-var Page = styled12.div`
+var Page = styled13.div`
   display: flex;
   flex-direction: column;
   gap: 12px;
 `;
-var Section = styled12.section`
+var Section = styled13.section`
   border: 1px solid ${BRAND.line};
   border-radius: var(--ac-radius-card, 8px);
   background: ${BRAND.panel};
 `;
-var SectionHead = styled12.button`
+var SectionHead = styled13.button`
   display: flex;
   gap: 8px;
   align-items: center;
@@ -1601,7 +1621,7 @@ var SectionHead = styled12.button`
   text-transform: uppercase;
   cursor: pointer;
 `;
-var Foot = styled12.div`
+var Foot = styled13.div`
   display: flex;
   gap: 12px;
   justify-content: space-between;
@@ -1609,7 +1629,7 @@ var Foot = styled12.div`
   color: ${BRAND.muted};
   font-size: 12px;
 `;
-var LinkButton = styled12.button`
+var LinkButton = styled13.button`
   border: 0;
   background: transparent;
   color: ${BRAND.link};
@@ -1774,13 +1794,23 @@ var GithubTab = ({ ctx: baseCtx }) => {
     if (nextPage) void load(nextPage);
   };
   if (!status) return null;
-  if (!status.configured) return /* @__PURE__ */ jsx13(
-    NotSetUp,
-    {
-      status,
-      onCheck: handleRecheck
-    }
-  );
+  if (!status.configured) return /* @__PURE__ */ jsxs12(Page, { children: [
+    /* @__PURE__ */ jsx14(
+      PageHeader,
+      {
+        command: "agent-crew --plugin --github",
+        title: "GitHub",
+        description: "Open pull requests and issues, each one click from a task."
+      }
+    ),
+    /* @__PURE__ */ jsx14(
+      NotSetUp,
+      {
+        status,
+        onCheck: handleRecheck
+      }
+    )
+  ] });
   const targetItem = target ? items.find((i) => i.ref === target.ref) : void 0;
   const targetPr = target ? prs[target.ref] : void 0;
   const shownRepos = repos.length || status.explicit ? active : status.repos;
@@ -1788,7 +1818,7 @@ var GithubTab = ({ ctx: baseCtx }) => {
   const scopeName = first ?? (shownRepos.length ? `${shownRepos.length} repositories` : "your repositories");
   const webUrl = `https://${status.account?.host ?? "github.com"}`;
   const filters = [quick.involvesMe && login ? "involves me" : "", quick.reviewRequested ? "review requested" : "", quick.agentCrew ? "opened by agent-crew" : ""].filter(Boolean);
-  const rowFor = (i) => /* @__PURE__ */ jsx13(
+  const rowFor = (i) => /* @__PURE__ */ jsx14(
     GithubRow,
     {
       item: i,
@@ -1802,8 +1832,8 @@ var GithubTab = ({ ctx: baseCtx }) => {
     },
     i.ref
   );
-  return /* @__PURE__ */ jsxs11(Page, { children: [
-    /* @__PURE__ */ jsx13(
+  return /* @__PURE__ */ jsxs12(Page, { children: [
+    /* @__PURE__ */ jsx14(
       GithubHeader,
       {
         status,
@@ -1816,7 +1846,7 @@ var GithubTab = ({ ctx: baseCtx }) => {
         onRefresh: handleRefresh
       }
     ),
-    /* @__PURE__ */ jsx13(
+    /* @__PURE__ */ jsx14(
       GithubToolbar,
       {
         ref: search,
@@ -1832,7 +1862,7 @@ var GithubTab = ({ ctx: baseCtx }) => {
         onSearch: setQ
       }
     ),
-    failure && /* @__PURE__ */ jsx13(
+    failure && /* @__PURE__ */ jsx14(
       Failure,
       {
         message: failure,
@@ -1840,7 +1870,7 @@ var GithubTab = ({ ctx: baseCtx }) => {
         onRetry: handleRefresh
       }
     ),
-    notice && /* @__PURE__ */ jsx13(
+    notice && /* @__PURE__ */ jsx14(
       Alert4,
       {
         type: "info",
@@ -1850,7 +1880,7 @@ var GithubTab = ({ ctx: baseCtx }) => {
         onClose: () => setNotice(null)
       }
     ),
-    noTasks && /* @__PURE__ */ jsx13(
+    noTasks && /* @__PURE__ */ jsx14(
       Alert4,
       {
         type: "info",
@@ -1858,7 +1888,7 @@ var GithubTab = ({ ctx: baseCtx }) => {
         message: "This version of Agent Crew cannot start a task from a plugin tab. Use New Task \u2192 GitHub instead."
       }
     ),
-    errors.filter((e) => !hidden.includes(e.repo)).map((e) => /* @__PURE__ */ jsx13(
+    errors.filter((e) => !hidden.includes(e.repo)).map((e) => /* @__PURE__ */ jsx14(
       RepoError,
       {
         repo: e.repo,
@@ -1867,7 +1897,7 @@ var GithubTab = ({ ctx: baseCtx }) => {
       },
       e.repo
     )),
-    notes.map((n) => /* @__PURE__ */ jsx13(
+    notes.map((n) => /* @__PURE__ */ jsx14(
       Alert4,
       {
         type: "warning",
@@ -1876,8 +1906,8 @@ var GithubTab = ({ ctx: baseCtx }) => {
       },
       n
     )),
-    !loaded && loading && /* @__PURE__ */ jsx13(Loading, { repo: scopeName }),
-    loaded && !visible.length && /* @__PURE__ */ jsx13(
+    !loaded && loading && /* @__PURE__ */ jsx14(Loading, { repo: scopeName }),
+    loaded && !visible.length && /* @__PURE__ */ jsx14(
       Empty,
       {
         repo: scopeName,
@@ -1886,14 +1916,14 @@ var GithubTab = ({ ctx: baseCtx }) => {
         onClear: quick.involvesMe ? handleClearInvolves : void 0
       }
     ),
-    type !== "issue" && prRows.length > 0 && /* @__PURE__ */ jsxs11(Section, { children: [
-      /* @__PURE__ */ jsxs11(SectionHead, { onClick: togglePr, children: [
+    type !== "issue" && prRows.length > 0 && /* @__PURE__ */ jsxs12(Section, { children: [
+      /* @__PURE__ */ jsxs12(SectionHead, { onClick: togglePr, children: [
         prOpen ? "\u25BE" : "\u25B8",
         " pull requests \xB7 ",
         prRows.length
       ] }),
       prOpen && prRows.map(rowFor),
-      prOpen && /* @__PURE__ */ jsx13(Foot, { children: /* @__PURE__ */ jsx13(
+      prOpen && /* @__PURE__ */ jsx14(Foot, { children: /* @__PURE__ */ jsx14(
         "a",
         {
           href: first ? `${webUrl}/${first}/pulls` : `${webUrl}/pulls`,
@@ -1903,25 +1933,25 @@ var GithubTab = ({ ctx: baseCtx }) => {
         }
       ) })
     ] }),
-    type !== "pr" && issueRows.length > 0 && /* @__PURE__ */ jsxs11(Section, { children: [
-      /* @__PURE__ */ jsxs11(SectionHead, { onClick: toggleIssues, children: [
+    type !== "pr" && issueRows.length > 0 && /* @__PURE__ */ jsxs12(Section, { children: [
+      /* @__PURE__ */ jsxs12(SectionHead, { onClick: toggleIssues, children: [
         issueOpen ? "\u25BE" : "\u25B8",
         " issues \xB7 ",
         issueRows.length
       ] }),
       issueOpen && shownIssues.map(rowFor),
-      issueOpen && issueRows.length > shownIssues.length && /* @__PURE__ */ jsx13(Foot, { children: /* @__PURE__ */ jsxs11(LinkButton, { onClick: handleMore, children: [
+      issueOpen && issueRows.length > shownIssues.length && /* @__PURE__ */ jsx14(Foot, { children: /* @__PURE__ */ jsxs12(LinkButton, { onClick: handleMore, children: [
         "+ show ",
         issueRows.length - shownIssues.length,
         " more"
       ] }) })
     ] }),
     nextPage && // Outside the sections: the filters may leave them empty while later pages still have matches.
-    /* @__PURE__ */ jsxs11(Foot, { children: [
-      /* @__PURE__ */ jsx13("span", { children: "Only the most recently updated items are loaded. The filters apply to these." }),
-      /* @__PURE__ */ jsx13(LinkButton, { onClick: handleNext, children: "load more" })
+    /* @__PURE__ */ jsxs12(Foot, { children: [
+      /* @__PURE__ */ jsx14("span", { children: "Only the most recently updated items are loaded. The filters apply to these." }),
+      /* @__PURE__ */ jsx14(LinkButton, { onClick: handleNext, children: "load more" })
     ] }),
-    /* @__PURE__ */ jsx13(
+    /* @__PURE__ */ jsx14(
       Drawer,
       {
         open: !!selected,
@@ -1929,7 +1959,7 @@ var GithubTab = ({ ctx: baseCtx }) => {
         width: "min(720px, 100vw)",
         destroyOnHidden: true,
         title: selected ?? "",
-        children: selected && /* @__PURE__ */ jsx13(
+        children: selected && /* @__PURE__ */ jsx14(
           GithubDetail,
           {
             ctx,
@@ -1943,7 +1973,7 @@ var GithubTab = ({ ctx: baseCtx }) => {
         )
       }
     ),
-    target && targetItem && /* @__PURE__ */ jsx13(
+    target && targetItem && /* @__PURE__ */ jsx14(
       TaskConfirm,
       {
         item: targetItem,

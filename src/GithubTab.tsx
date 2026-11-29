@@ -7,6 +7,7 @@ import { GithubDetail } from './GithubDetail';
 import { GithubHeader } from './GithubHeader';
 import { GithubRow } from './GithubRow';
 import { GithubToolbar } from './GithubToolbar';
+import { PageHeader } from './PageHeader';
 import { Empty, Failure, Loading, NotSetUp, RepoError } from './GithubStates';
 import { TaskConfirm, type TaskConfirmValue } from './TaskConfirm';
 import { BRAND } from './github.theme';
@@ -227,10 +228,17 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
 
   if (!status) return null;
   if (!status.configured) return (
-    <NotSetUp
-      status={status}
-      onCheck={handleRecheck}
-    />
+    <Page>
+      <PageHeader
+        command="agent-crew --plugin --github"
+        title="GitHub"
+        description="Open pull requests and issues, each one click from a task."
+      />
+      <NotSetUp
+        status={status}
+        onCheck={handleRecheck}
+      />
+    </Page>
   );
 
   const targetItem = target ? items.find((i) => i.ref === target.ref) : undefined;
