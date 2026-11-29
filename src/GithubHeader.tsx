@@ -75,10 +75,30 @@ export const GithubHeader = ({ status, rate, syncedAt, repo, prs, issues, loadin
             {status.account.login} · {host}
           </Chip>
         )}
-        {rate && <Rate $low={rate.remaining < rate.limit * 0.1} title={`resets at ${new Date(rate.resetAt).toLocaleTimeString()}`}>{toRateText(rate)}</Rate>}
+        {rate && (
+          <Rate
+            $low={rate.remaining < rate.limit * 0.1}
+            title={`resets at ${new Date(rate.resetAt).toLocaleTimeString()}`}
+          >
+            {toRateText(rate)}
+          </Rate>
+        )}
         {syncedAt && <Rate $low={false}>synced {toAgo(new Date(syncedAt).toISOString())}</Rate>}
-        <Button size="small" loading={loading} onClick={onRefresh}>refresh</Button>
-        <Button size="small" href={`https://${host}/${repo ?? 'issues'}`} target="_blank" rel="noreferrer">open in GitHub ↗</Button>
+        <Button
+          size="small"
+          loading={loading}
+          onClick={onRefresh}
+        >
+          refresh
+        </Button>
+        <Button
+          size="small"
+          href={`https://${host}/${repo ?? 'issues'}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          open in GitHub ↗
+        </Button>
       </Right>
     </Bar>
   );

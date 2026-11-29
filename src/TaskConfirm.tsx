@@ -108,7 +108,10 @@ export const TaskConfirm = ({ item, kind, branch, onCancel, onStart }: TaskConfi
         {onBranch && (
           <Field>
             <Caption>after it finishes</Caption>
-            <Radio.Group value={afterFinish} onChange={(e) => setAfterFinish(e.target.value as GhAfterFinish)}>
+            <Radio.Group
+              value={afterFinish}
+              onChange={(e) => setAfterFinish(e.target.value as GhAfterFinish)}
+            >
               <Radio value="push">push to the PR</Radio>
               <Radio value="local">keep local</Radio>
             </Radio.Group>
@@ -135,7 +138,13 @@ export const TaskConfirm = ({ item, kind, branch, onCancel, onStart }: TaskConfi
             message="Agent Crew cannot check out an existing branch from a plugin yet. The task is pre-filled and names the branch; pushing goes through Agent Crew's own Push."
           />
         )}
-        {error && <Alert type="error" showIcon message={error} />}
+        {error && (
+          <Alert
+            type="error"
+            showIcon
+            message={error}
+          />
+        )}
       </Rows>
     </Modal>
   );

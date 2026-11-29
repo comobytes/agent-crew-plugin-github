@@ -66,19 +66,38 @@ export const Labels = ({ item }: LabelsProps) => (
 
 type AvatarProps = { login: string; url: string };
 
-export const Avatar = ({ login, url }: AvatarProps) => (url ? <AvatarImg src={url} alt={login} /> : null);
+export const Avatar = ({ login, url }: AvatarProps) => (url ? (
+  <AvatarImg
+    src={url}
+    alt={login}
+  />
+) : null);
 
 type ChecksProps = { pr: GhPrInfo };
 
 /** ✓ N/N, ✕ "name N failing", or ● running. */
 export const ChecksChip = ({ pr }: ChecksProps) => {
   if (!pr) return <StatusTag status="neutral">checks …</StatusTag>;
-  if (!isSummary(pr)) return <StatusTag status="neutral" title={pr.error}>checks unknown</StatusTag>;
+  if (!isSummary(pr)) return (
+    <StatusTag
+      status="neutral"
+      title={pr.error}
+    >
+      checks unknown
+    </StatusTag>
+  );
   const c = pr.checks;
   if (!c.total) return <StatusTag status="neutral">no checks</StatusTag>;
   if (c.failed) {
     const first = c.failing[0] ?? 'checks';
-    return <StatusTag status="bad" title={c.failing.join(', ')}>✕ {first}{c.failed > 1 ? ` +${c.failed - 1}` : ''} failing</StatusTag>;
+    return (
+      <StatusTag
+        status="bad"
+        title={c.failing.join(', ')}
+      >
+        ✕ {first}{c.failed > 1 ? ` +${c.failed - 1}` : ''} failing
+      </StatusTag>
+    );
   }
   if (c.running) return <StatusTag status="warn">● {c.running} running</StatusTag>;
   return <StatusTag status="ok">✓ {c.passed}/{c.total}</StatusTag>;
@@ -105,6 +124,20 @@ type FromTaskProps = { task: GhTaskLink; onOpen?: (task: GhTaskLink) => void };
 /** A link back to the task. The host may not offer a way to open a run yet; then it is a plain label. */
 export const FromTaskChip = ({ task, onOpen }: FromTaskProps) => {
   const open = (e: MouseEvent) => { e.stopPropagation(); onOpen?.(task); };
-  const chip = <Chip tone="cyan" title={task.title}>⚙ from task{onOpen ? ' →' : ''}</Chip>;
-  return onOpen ? <ChipButton type="button" onClick={open}>{chip}</ChipButton> : chip;
+  const chip = (
+    <Chip
+      tone="cyan"
+      title={task.title}
+    >
+      ⚙ from task{onOpen ? ' →' : ''}
+    </Chip>
+  );
+  return onOpen ? (
+    <ChipButton
+      type="button"
+      onClick={open}
+    >
+      {chip}
+    </ChipButton>
+  ) : chip;
 };

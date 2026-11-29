@@ -37,7 +37,12 @@ const Box = styled.span<{ $tone: ChipTone }>`
 type ChipProps = { tone?: ChipTone; title?: string; children: ReactNode };
 
 export const Chip = ({ tone = 'neutral', title, children }: ChipProps) => (
-  <Box $tone={tone} title={title}>{children}</Box>
+  <Box
+    $tone={tone}
+    title={title}
+  >
+    {children}
+  </Box>
 );
 
 export type Status = 'ok' | 'warn' | 'bad' | 'neutral';
@@ -48,5 +53,10 @@ type StatusTagProps = { status: Status; title?: string; children: ReactNode };
 
 /** A status word: ok is the accent, warn is amber, bad is red, neutral is muted. */
 export const StatusTag = ({ status, title, children }: StatusTagProps) => (
-  <Chip tone={STATUS_TONE[status]} title={title}>{children}</Chip>
+  <Chip
+    tone={STATUS_TONE[status]}
+    title={title}
+  >
+    {children}
+  </Chip>
 );

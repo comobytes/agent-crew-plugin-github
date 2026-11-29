@@ -132,7 +132,13 @@ export const GithubDetail = ({ ctx, itemRef, pr, task, noTasks, onStart, onOpenT
   const checks = useSection<GhChecksResult>(ctx, isPr ? `/item/checks?${q}` : null);
 
   if (!main) return <Spin />;
-  if (!main.data) return <Alert type="error" showIcon message={main.error} />;
+  if (!main.data) return (
+    <Alert
+      type="error"
+      showIcon
+      message={main.error}
+    />
+  );
   const { item, comments, commentsTruncated, commentsError } = main.data;
   const summary = isSummary(pr) ? pr : undefined;
   const primary = isPr ? toPrimaryTask(pr) : { kind: 'issue' as GhTaskKind, label: 'start task', hint: 'pre-filled and linked to this issue' };
@@ -145,7 +151,13 @@ export const GithubDetail = ({ ctx, itemRef, pr, task, noTasks, onStart, onOpenT
   const checksTab = (
     <div>
       {!checks && <Spin size="small" />}
-      {checks?.error && <Alert type="error" showIcon message={checks.error} />}
+      {checks?.error && (
+        <Alert
+          type="error"
+          showIcon
+          message={checks.error}
+        />
+      )}
       {checks?.data && !checks.data.checks.length && <Muted>No checks ran for this PR</Muted>}
       {checks?.data?.checks.map((c, i) => {
         const m = checkMark(c.status, c.conclusion);
@@ -156,7 +168,15 @@ export const GithubDetail = ({ ctx, itemRef, pr, task, noTasks, onStart, onOpenT
               <Mark $color={m.color}>{m.mark}</Mark>
               <span>{c.name}</span>
               <Muted>{toDuration(c.startedAt, c.completedAt)}</Muted>
-              {failed && c.url && <a href={c.url} target="_blank" rel="noreferrer">details</a>}
+              {failed && c.url && (
+                <a
+                  href={c.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  details
+                </a>
+              )}
             </CheckLine>
             {failed && (c.summary || c.text || c.title) && <Pre>{[c.title, c.summary, c.text].filter(Boolean).join('\n\n')}</Pre>}
           </CheckRow>
@@ -169,7 +189,13 @@ export const GithubDetail = ({ ctx, itemRef, pr, task, noTasks, onStart, onOpenT
   const filesTab = (
     <div>
       {!files && <Spin size="small" />}
-      {files?.error && <Alert type="error" showIcon message={files.error} />}
+      {files?.error && (
+        <Alert
+          type="error"
+          showIcon
+          message={files.error}
+        />
+      )}
       {files?.data && (
         <Collapse
           size="small"
@@ -186,7 +212,13 @@ export const GithubDetail = ({ ctx, itemRef, pr, task, noTasks, onStart, onOpenT
 
   const conversationTab = (
     <Panel>
-      {commentsError && <Alert type="error" showIcon message={commentsError} />}
+      {commentsError && (
+        <Alert
+          type="error"
+          showIcon
+          message={commentsError}
+        />
+      )}
       {!commentsError && !comments.length && <Muted>No comments</Muted>}
       {comments.map((c) => (
         <Quote key={c.id}>
@@ -236,12 +268,40 @@ export const GithubDetail = ({ ctx, itemRef, pr, task, noTasks, onStart, onOpenT
             </>
           )}
         </Actions>
-        {item.url && <a href={item.url} target="_blank" rel="noreferrer">Open on GitHub ↗</a>}
+        {item.url && (
+          <a
+            href={item.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open on GitHub ↗
+          </a>
+        )}
       </Head>
       <Actions>
-        <Button type="primary" disabled={noTasks || linked?.active} onClick={handlePrimary}>▶ {primary.label}</Button>
-        {isPr && <Button disabled={noTasks} onClick={handleContinue}>continue on this branch</Button>}
-        {isPr && <Button disabled={noTasks} onClick={handleNew}>new task from the PR</Button>}
+        <Button
+          type="primary"
+          disabled={noTasks || linked?.active}
+          onClick={handlePrimary}
+        >
+          ▶ {primary.label}
+        </Button>
+        {isPr && (
+          <Button
+            disabled={noTasks}
+            onClick={handleContinue}
+          >
+            continue on this branch
+          </Button>
+        )}
+        {isPr && (
+          <Button
+            disabled={noTasks}
+            onClick={handleNew}
+          >
+            new task from the PR
+          </Button>
+        )}
         <Muted>{linked?.active ? 'a task for this item is running' : primary.hint}</Muted>
       </Actions>
       {latest && <Quote><Muted>latest comment · {latest.author || 'unknown'} · {toAgo(latest.createdAt)}</Muted><Pre>{latest.body.trim().slice(0, 600)}</Pre></Quote>}

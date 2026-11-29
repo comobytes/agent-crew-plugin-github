@@ -48,14 +48,25 @@ export const NotSetUp = ({ status, onCheck }: NotSetUpProps) => (
   <Box>
     <Heading>Connect GitHub to see issues and PRs here</Heading>
     <span>Fill these in at Settings → Plugins → GitHub, then check again.</span>
-    {status.error && <Alert type="warning" showIcon message={status.error} />}
+    {status.error && (
+      <Alert
+        type="warning"
+        showIcon
+        message={status.error}
+      />
+    )}
     <Steps>
       <li><b>API base URL</b>: https://api.github.com, or https://HOSTNAME/api/v3 for GitHub Enterprise.</li>
       <li><b>Token</b>: leave it empty to use <code>gh auth login</code>, or paste a fine-grained token with read access to Issues, Pull requests, Contents and Checks.</li>
       <li><b>Organizations</b> and <b>Repositories</b> are optional. Leave both empty to see everything your sign-in can access.</li>
     </Steps>
     <Actions>
-      <Button type="primary" onClick={onCheck}>check again</Button>
+      <Button
+        type="primary"
+        onClick={onCheck}
+      >
+        check again
+      </Button>
     </Actions>
   </Box>
 );
@@ -64,8 +75,16 @@ type LoadingProps = { repo: string };
 
 export const Loading = ({ repo }: LoadingProps) => (
   <div>
-    <Skeleton active title paragraph={{ rows: 2 }} />
-    <Skeleton active title paragraph={{ rows: 2 }} />
+    <Skeleton
+      active
+      title
+      paragraph={{ rows: 2 }}
+    />
+    <Skeleton
+      active
+      title
+      paragraph={{ rows: 2 }}
+    />
     <Center>fetching {repo} · page 1</Center>
   </div>
 );
@@ -77,8 +96,22 @@ export const Empty = ({ repo, filters, url, onClear }: EmptyProps) => (
     <Heading>No open issues or pull requests</Heading>
     <span>in {repo}{filters.length ? ` · ${filters.join(', ')} on` : ''}</span>
     <Actions>
-      {onClear && <Button size="small" onClick={onClear}>turn off involves me</Button>}
-      <Button size="small" href={url} target="_blank" rel="noreferrer">open on GitHub</Button>
+      {onClear && (
+        <Button
+          size="small"
+          onClick={onClear}
+        >
+          turn off involves me
+        </Button>
+      )}
+      <Button
+        size="small"
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+      >
+        open on GitHub
+      </Button>
     </Actions>
   </Center>
 );
@@ -91,7 +124,14 @@ export const RepoError = ({ repo, message, onRemove }: RepoErrorProps) => (
     type="warning"
     showIcon
     message={`${repo}: ${message}`}
-    action={<Button size="small" onClick={onRemove}>hide</Button>}
+    action={(
+      <Button
+        size="small"
+        onClick={onRemove}
+      >
+        hide
+      </Button>
+    )}
   />
 );
 
@@ -107,7 +147,14 @@ export const Failure = ({ message, onRetry, kept }: FailureProps) => {
       showIcon
       message={message}
       description={kept ? 'Showing the last list that loaded.' : undefined}
-      action={<Button size="small" onClick={onRetry}>{limited && reset ? `retry at ${reset}` : 'retry'}</Button>}
+      action={(
+        <Button
+          size="small"
+          onClick={onRetry}
+        >
+          {limited && reset ? `retry at ${reset}` : 'retry'}
+        </Button>
+      )}
     />
   );
 };

@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useImperativeHandle, useRef, useState, type ChangeEvent, type FocusEvent } from 'react';
 import { Input, Segmented, Select, type InputRef } from 'antd';
 import styled from 'styled-components';
 import { FilterPills } from './FilterPills';
@@ -51,6 +51,13 @@ export const GithubToolbar = forwardRef<InputRef, GithubToolbarProps>(({ allRepo
     if (search) onSearch('');
     input.current?.focus();
   };
+  const searchOnBlur = (e: FocusEvent<HTMLInputElement>) => {
+    if (e.currentTarget.value !== search) onSearch(e.currentTarget.value);
+  };
+  const changeText = (e: ChangeEvent<HTMLInputElement>) => {
+    setText(e.target.value);
+    if (!e.target.value && search) onSearch('');
+  };
   return (
     <Bar>
       <RepoSelect
@@ -77,10 +84,19 @@ export const GithubToolbar = forwardRef<InputRef, GithubToolbarProps>(({ allRepo
         prefix="is:open"
         placeholder="search  ( / )"
         value={text}
-        suffix={text ? <IconButton size={24} type="text" label="Clear search" icon={<span aria-hidden="true">✕</span>} onMouseDown={(e) => e.preventDefault()} onClick={clear} /> : <span />}
+        suffix={text ? (
+          <IconButton
+            size={24}
+            type="text"
+            label="Clear search"
+            icon={<span aria-hidden="true">✕</span>}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={clear}
+          />
+) : <span />}
         onPressEnter={(e) => onSearch(e.currentTarget.value)}
-        onBlur={(e) => { if (e.currentTarget.value !== search) onSearch(e.currentTarget.value); }}
-        onChange={(e) => { setText(e.target.value); if (!e.target.value && search) onSearch(''); }}
+        onBlur={searchOnBlur}
+        onChange={changeText}
       />
       <FilterPills<keyof GhQuick>
         label="Show"

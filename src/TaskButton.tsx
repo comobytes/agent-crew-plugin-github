@@ -42,7 +42,15 @@ type TaskButtonProps = {
 export const TaskButton = ({ item, pr, running, disabled, onStart, onOpenTask }: TaskButtonProps) => {
   if (running?.active) {
     const open = (e: MouseEvent) => { e.stopPropagation(); onOpenTask?.(running); };
-    return <Button size="small" onClick={open} title={running.title}>● task running{onOpenTask ? ' →' : ''}</Button>;
+    return (
+      <Button
+        size="small"
+        onClick={open}
+        title={running.title}
+      >
+        ● task running{onOpenTask ? ' →' : ''}
+      </Button>
+    );
   }
   const isPr = item.type === 'pr';
   const primary = isPr ? toPrimaryTask(pr).kind : 'issue';
@@ -54,13 +62,38 @@ export const TaskButton = ({ item, pr, running, disabled, onStart, onOpenTask }:
   const handleMenu: MenuProps['onClick'] = ({ key, domEvent }) => { domEvent.stopPropagation(); onStart(item, key as GhTaskKind); };
   const handleMain = (e: MouseEvent) => { e.stopPropagation(); onStart(item, primary); };
   const stop = (e: MouseEvent) => e.stopPropagation();
-  if (!isPr) return <Group onClick={stop}><Button size="small" disabled={disabled} onClick={handleMain}>▶ task</Button></Group>;
+  if (!isPr) return (
+    <Group onClick={stop}>
+      <Button
+        size="small"
+        disabled={disabled}
+        onClick={handleMain}
+      >
+        ▶ task
+      </Button>
+    </Group>
+  );
   return (
     <Group onClick={stop}>
       <Space.Compact>
-        <Button size="small" disabled={disabled} onClick={handleMain}>▶ task</Button>
-        <Dropdown disabled={disabled} menu={{ items, onClick: handleMenu }} trigger={['click']}>
-          <IconButton size={24} disabled={disabled} label="More task options" icon={<span aria-hidden="true">▾</span>} />
+        <Button
+          size="small"
+          disabled={disabled}
+          onClick={handleMain}
+        >
+          ▶ task
+        </Button>
+        <Dropdown
+          disabled={disabled}
+          menu={{ items, onClick: handleMenu }}
+          trigger={['click']}
+        >
+          <IconButton
+            size={24}
+            disabled={disabled}
+            label="More task options"
+            icon={<span aria-hidden="true">▾</span>}
+          />
         </Dropdown>
       </Space.Compact>
     </Group>

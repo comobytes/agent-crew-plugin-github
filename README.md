@@ -80,6 +80,8 @@ Written in TypeScript against [`@comobytes/agent-crew-sdk`](https://www.npmjs.co
 npm run build         # or npm run watch: bundles src/server.ts into server.mjs and src/web.tsx into web.js
 npm test              # node:test via tsx
 npm run typecheck
+npm ci --prefix tools/lint   # once: the lint tools have their own package (typescript-eslint needs TypeScript 6)
+npm run lint          # the Agent Crew app's ESLint rules, copied into tools/lint
 ```
 
 **`server.mjs` and `web.js` are committed**, because Install from Git needs them. Rebuild and commit them after every source change.
