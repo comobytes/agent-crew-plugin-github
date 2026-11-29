@@ -772,6 +772,22 @@ const __shared_styled_components_20 = globalThis.__AGENT_CREW__.shared["styled-c
 const styled6 = __shared_styled_components_20.default ?? __shared_styled_components_20;
 const __shared_react_jsx_runtime_21 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx: jsx6, jsxs: jsxs5 } = __shared_react_jsx_runtime_21;
+var Bar = styled6.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+`;
+var Titles = styled6.div`
+  flex: 1;
+  min-width: 240px;
+`;
+var Actions2 = styled6.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+`;
 var Prompt = styled6.div`
   font-size: 12px;
   color: var(--ac-muted);
@@ -790,96 +806,84 @@ var Description = styled6.p`
   margin: 4px 0 0;
   color: var(--ac-text2);
 `;
-var PageHeader = ({ command, title, description }) => /* @__PURE__ */ jsxs5("div", { children: [
-  /* @__PURE__ */ jsxs5(Prompt, { children: [
-    "$ ",
-    /* @__PURE__ */ jsx6("span", { children: command })
+var PageHeader = ({ command, title, description, children }) => /* @__PURE__ */ jsxs5(Bar, { children: [
+  /* @__PURE__ */ jsxs5(Titles, { children: [
+    /* @__PURE__ */ jsxs5(Prompt, { children: [
+      "$ ",
+      /* @__PURE__ */ jsx6("span", { children: command })
+    ] }),
+    /* @__PURE__ */ jsxs5(H1, { children: [
+      title,
+      /* @__PURE__ */ jsx6("span", { children: "." })
+    ] }),
+    /* @__PURE__ */ jsx6(Description, { children: description })
   ] }),
-  /* @__PURE__ */ jsxs5(H1, { children: [
-    title,
-    /* @__PURE__ */ jsx6("span", { children: "." })
-  ] }),
-  /* @__PURE__ */ jsx6(Description, { children: description })
+  children && /* @__PURE__ */ jsx6(Actions2, { children })
 ] });
 
 // src/GithubHeader.tsx
 const __shared_react_jsx_runtime_22 = globalThis.__AGENT_CREW__.shared["react/jsx-runtime"];
 const { jsx: jsx7, jsxs: jsxs6 } = __shared_react_jsx_runtime_22;
-var Bar = styled7.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-`;
-var Right = styled7.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-`;
 var Rate = styled7.span`
   color: ${({ $low }) => $low ? BRAND.warn : BRAND.muted};
   font-family: ${BRAND.mono};
   font-size: 12px;
 `;
-var GithubHeader = ({ status, rate, syncedAt, repo, prs, issues, loading, onRefresh }) => {
+var GithubHeader = ({ status, rate, syncedAt, repo, loading, onRefresh }) => {
   const host = status.account?.host ?? "github.com";
-  return /* @__PURE__ */ jsxs6(Bar, { children: [
-    /* @__PURE__ */ jsx7(
-      PageHeader,
-      {
-        command: "agent-crew --plugin --github",
-        title: "GitHub",
-        description: `Open pull requests and issues, each one click from a task \xB7 ${prs} PRs \xB7 ${issues} issues`
-      }
-    ),
-    /* @__PURE__ */ jsxs6(Right, { children: [
-      status.account && /* @__PURE__ */ jsxs6(Chip, { children: [
-        /* @__PURE__ */ jsx7(
-          Avatar,
+  return /* @__PURE__ */ jsxs6(
+    PageHeader,
+    {
+      command: "agent-crew --plugin --github",
+      title: "GitHub",
+      description: "Open pull requests and issues, each one click from a task.",
+      children: [
+        status.account && /* @__PURE__ */ jsxs6(Chip, { children: [
+          /* @__PURE__ */ jsx7(
+            Avatar,
+            {
+              login: status.account.login,
+              url: status.account.avatar
+            }
+          ),
+          status.account.login,
+          " \xB7 ",
+          host
+        ] }),
+        rate && /* @__PURE__ */ jsx7(
+          Rate,
           {
-            login: status.account.login,
-            url: status.account.avatar
+            $low: rate.remaining < rate.limit * 0.1,
+            title: `resets at ${new Date(rate.resetAt).toLocaleTimeString()}`,
+            children: toRateText(rate)
           }
         ),
-        status.account.login,
-        " \xB7 ",
-        host
-      ] }),
-      rate && /* @__PURE__ */ jsx7(
-        Rate,
-        {
-          $low: rate.remaining < rate.limit * 0.1,
-          title: `resets at ${new Date(rate.resetAt).toLocaleTimeString()}`,
-          children: toRateText(rate)
-        }
-      ),
-      syncedAt && /* @__PURE__ */ jsxs6(Rate, { $low: false, children: [
-        "synced ",
-        toAgo(new Date(syncedAt).toISOString())
-      ] }),
-      /* @__PURE__ */ jsx7(
-        Button3,
-        {
-          size: "small",
-          loading,
-          onClick: onRefresh,
-          children: "refresh"
-        }
-      ),
-      /* @__PURE__ */ jsx7(
-        Button3,
-        {
-          size: "small",
-          href: `https://${host}/${repo ?? "issues"}`,
-          target: "_blank",
-          rel: "noreferrer",
-          children: "open in GitHub \u2197"
-        }
-      )
-    ] })
-  ] });
+        syncedAt && /* @__PURE__ */ jsxs6(Rate, { $low: false, children: [
+          "synced ",
+          toAgo(new Date(syncedAt).toISOString())
+        ] }),
+        /* @__PURE__ */ jsx7(
+          Button3,
+          {
+            size: "large",
+            loading,
+            onClick: onRefresh,
+            children: "refresh"
+          }
+        ),
+        /* @__PURE__ */ jsx7(
+          Button3,
+          {
+            size: "large",
+            href: `https://${host}/${repo ?? "issues"}`,
+            target: "_blank",
+            rel: "noreferrer",
+            children: "open in GitHub \u2197"
+          }
+        )
+      ]
+    }
+  );
 };
 
 // src/GithubRow.tsx
@@ -1348,7 +1352,7 @@ var Steps = styled12.ol`
   padding-left: 18px;
   line-height: 1.7;
 `;
-var Actions2 = styled12.div`
+var Actions3 = styled12.div`
   display: flex;
   gap: 8px;
 `;
@@ -1389,7 +1393,7 @@ var NotSetUp = ({ status, onCheck }) => /* @__PURE__ */ jsxs11(Box2, { children:
       " are optional. Leave both empty to see everything your sign-in can access."
     ] })
   ] }),
-  /* @__PURE__ */ jsx13(Actions2, { children: /* @__PURE__ */ jsx13(
+  /* @__PURE__ */ jsx13(Actions3, { children: /* @__PURE__ */ jsx13(
     Button6,
     {
       type: "primary",
@@ -1431,7 +1435,7 @@ var Empty = ({ repo, filters, url, onClear }) => /* @__PURE__ */ jsxs11(Center, 
     repo,
     filters.length ? ` \xB7 ${filters.join(", ")} on` : ""
   ] }),
-  /* @__PURE__ */ jsxs11(Actions2, { children: [
+  /* @__PURE__ */ jsxs11(Actions3, { children: [
     onClear && /* @__PURE__ */ jsx13(
       Button6,
       {
@@ -1885,8 +1889,6 @@ var GithubTab = ({ ctx: baseCtx }) => {
         rate,
         syncedAt,
         repo: first,
-        prs: counts.pr,
-        issues: counts.issue,
         loading,
         onRefresh: handleRefresh
       }

@@ -270,8 +270,6 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
         rate={rate}
         syncedAt={syncedAt}
         repo={first}
-        prs={counts.pr}
-        issues={counts.issue}
         loading={loading}
         onRefresh={handleRefresh}
       />
