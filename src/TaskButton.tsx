@@ -1,24 +1,13 @@
-import { Button, Dropdown, type MenuProps } from 'antd';
+import { Button, Dropdown, Space, type MenuProps } from 'antd';
 import styled from 'styled-components';
 import type { MouseEvent } from 'react';
-import { BRAND } from './github.theme';
+import { IconButton } from './IconButton';
 import { isSummary, toPrimaryTask, type GhPrInfo } from './github.view';
 import type { GhItem, GhTaskKind, GhTaskLink } from './github.types';
 
 const Group = styled.span`
   display: inline-flex;
   flex: none;
-`;
-
-const Running = styled.button`
-  padding: 2px 8px;
-  border: 1px solid ${BRAND.tintCyanLine};
-  border-radius: 4px;
-  background: ${BRAND.tintCyanBg};
-  color: ${BRAND.link};
-  font-size: 12px;
-  white-space: nowrap;
-  cursor: pointer;
 `;
 
 const KIND_LABEL: Record<GhTaskKind, string> = {
@@ -53,7 +42,7 @@ type TaskButtonProps = {
 export const TaskButton = ({ item, pr, running, disabled, onStart, onOpenTask }: TaskButtonProps) => {
   if (running?.active) {
     const open = (e: MouseEvent) => { e.stopPropagation(); onOpenTask?.(running); };
-    return <Running onClick={open} title={running.title}>● task running{onOpenTask ? ' →' : ''}</Running>;
+    return <Button size="small" onClick={open} title={running.title}>● task running{onOpenTask ? ' →' : ''}</Button>;
   }
   const isPr = item.type === 'pr';
   const primary = isPr ? toPrimaryTask(pr).kind : 'issue';
@@ -68,15 +57,12 @@ export const TaskButton = ({ item, pr, running, disabled, onStart, onOpenTask }:
   if (!isPr) return <Group onClick={stop}><Button size="small" disabled={disabled} onClick={handleMain}>▶ task</Button></Group>;
   return (
     <Group onClick={stop}>
-      <Dropdown.Button
-        size="small"
-        disabled={disabled}
-        onClick={handleMain}
-        menu={{ items, onClick: handleMenu }}
-        trigger={['click']}
-      >
-        ▶ task
-      </Dropdown.Button>
+      <Space.Compact>
+        <Button size="small" disabled={disabled} onClick={handleMain}>▶ task</Button>
+        <Dropdown disabled={disabled} menu={{ items, onClick: handleMenu }} trigger={['click']}>
+          <IconButton size={24} disabled={disabled} label="More task options" icon={<span aria-hidden="true">▾</span>} />
+        </Dropdown>
+      </Space.Compact>
     </Group>
   );
 };

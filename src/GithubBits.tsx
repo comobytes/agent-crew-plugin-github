@@ -1,21 +1,9 @@
 import styled from 'styled-components';
 import type { MouseEvent } from 'react';
+import { Chip, StatusTag, type Status } from './Chip';
 import { BRAND } from './github.theme';
 import { isSummary, type GhPrInfo } from './github.view';
 import type { GhItem, GhReview, GhTaskLink } from './github.types';
-
-const Chip = styled.span<{ $color: string }>`
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 6px;
-  border: 1px solid ${({ $color }) => $color};
-  border-radius: 4px;
-  color: ${({ $color }) => $color};
-  font-size: 11px;
-  line-height: 18px;
-  white-space: nowrap;
-`;
 
 const LabelDot = styled.span<{ $color: string }>`
   width: 8px;
@@ -30,17 +18,12 @@ const Icon = styled.span<{ $color: string }>`
   line-height: 1;
 `;
 
-const TaskLinkChip = styled.button`
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 6px;
-  border: 1px solid ${BRAND.tintCyanLine};
-  border-radius: 4px;
-  background: ${BRAND.tintCyanBg};
-  color: ${BRAND.link};
-  font-size: 11px;
-  line-height: 18px;
+/** Strips the button look, so the chip inside is all that shows. */
+const ChipButton = styled.button`
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   cursor: pointer;
 `;
 
@@ -73,10 +56,7 @@ type LabelsProps = { item: GhItem };
 export const Labels = ({ item }: LabelsProps) => (
   <>
     {item.labels.map((l) => (
-      <Chip
-        key={l.name}
-        $color={BRAND.text2}
-      >
+      <Chip key={l.name}>
         <LabelDot $color={l.color ? `#${l.color}` : ''} />
         {l.name}
       </Chip>
@@ -92,32 +72,32 @@ type ChecksProps = { pr: GhPrInfo };
 
 /** ✓ N/N, ✕ "name N failing", or ● running. */
 export const ChecksChip = ({ pr }: ChecksProps) => {
-  if (!pr) return <Chip $color={BRAND.muted}>checks …</Chip>;
-  if (!isSummary(pr)) return <Chip $color={BRAND.muted} title={pr.error}>checks unknown</Chip>;
+  if (!pr) return <StatusTag status="neutral">checks …</StatusTag>;
+  if (!isSummary(pr)) return <StatusTag status="neutral" title={pr.error}>checks unknown</StatusTag>;
   const c = pr.checks;
-  if (!c.total) return <Chip $color={BRAND.muted}>no checks</Chip>;
+  if (!c.total) return <StatusTag status="neutral">no checks</StatusTag>;
   if (c.failed) {
     const first = c.failing[0] ?? 'checks';
-    return <Chip $color={BRAND.bad} title={c.failing.join(', ')}>✕ {first}{c.failed > 1 ? ` +${c.failed - 1}` : ''} failing</Chip>;
+    return <StatusTag status="bad" title={c.failing.join(', ')}>✕ {first}{c.failed > 1 ? ` +${c.failed - 1}` : ''} failing</StatusTag>;
   }
-  if (c.running) return <Chip $color={BRAND.warn}>● {c.running} running</Chip>;
-  return <Chip $color={BRAND.ok}>✓ {c.passed}/{c.total}</Chip>;
+  if (c.running) return <StatusTag status="warn">● {c.running} running</StatusTag>;
+  return <StatusTag status="ok">✓ {c.passed}/{c.total}</StatusTag>;
 };
 
-const REVIEW_TEXT: Record<GhReview, { text: string; color: string }> = {
-  approved: { text: 'approved', color: BRAND.ok },
-  changes_requested: { text: 'changes requested', color: BRAND.bad },
-  review_required: { text: 'review required', color: BRAND.warn },
-  none: { text: '', color: BRAND.muted },
+const REVIEW_TAG: Record<GhReview, { text: string; status: Status }> = {
+  approved: { text: 'approved', status: 'ok' },
+  changes_requested: { text: 'changes requested', status: 'bad' },
+  review_required: { text: 'review required', status: 'warn' },
+  none: { text: '', status: 'neutral' },
 };
 
 type ReviewProps = { pr: GhPrInfo; draft: boolean };
 
 export const ReviewChip = ({ pr, draft }: ReviewProps) => {
-  if (draft) return <Chip $color={BRAND.muted}>draft</Chip>;
+  if (draft) return <StatusTag status="neutral">draft</StatusTag>;
   if (!isSummary(pr)) return null;
-  const v = REVIEW_TEXT[pr.review];
-  return v.text ? <Chip $color={v.color}>{v.text}</Chip> : null;
+  const v = REVIEW_TAG[pr.review];
+  return v.text ? <StatusTag status={v.status}>{v.text}</StatusTag> : null;
 };
 
 type FromTaskProps = { task: GhTaskLink; onOpen?: (task: GhTaskLink) => void };
@@ -125,5 +105,6 @@ type FromTaskProps = { task: GhTaskLink; onOpen?: (task: GhTaskLink) => void };
 /** A link back to the task. The host may not offer a way to open a run yet; then it is a plain label. */
 export const FromTaskChip = ({ task, onOpen }: FromTaskProps) => {
   const open = (e: MouseEvent) => { e.stopPropagation(); onOpen?.(task); };
-  return <TaskLinkChip as={onOpen ? 'button' : 'span'} onClick={open} title={task.title}>⚙ from task{onOpen ? ' →' : ''}</TaskLinkChip>;
+  const chip = <Chip tone="cyan" title={task.title}>⚙ from task{onOpen ? ' →' : ''}</Chip>;
+  return onOpen ? <ChipButton type="button" onClick={open}>{chip}</ChipButton> : chip;
 };

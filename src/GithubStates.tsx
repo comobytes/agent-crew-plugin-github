@@ -10,7 +10,7 @@ const Box = styled.div`
   max-width: 560px;
   padding: 24px;
   border: 1px solid ${BRAND.line};
-  border-radius: 6px;
+  border-radius: var(--ac-radius-card, 8px);
   background: ${BRAND.panel};
   color: ${BRAND.text2};
 `;

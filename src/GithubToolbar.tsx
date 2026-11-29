@@ -1,6 +1,8 @@
-import { forwardRef } from 'react';
-import { Input, Segmented, Select, Tag, type InputRef } from 'antd';
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { Input, Segmented, Select, type InputRef } from 'antd';
 import styled from 'styled-components';
+import { FilterPills } from './FilterPills';
+import { IconButton } from './IconButton';
 import { toRepoLabel, type GhQuick } from './github.view';
 import type { GhFilterType } from './github.types';
 
@@ -18,12 +20,6 @@ const RepoSelect = styled(Select)`
 const SearchBox = styled(Input)`
   flex: 1 1 220px;
   max-width: 360px;
-`;
-
-const Quick = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
 `;
 
 const QUICK: { key: keyof GhQuick; label: string }[] = [
@@ -47,7 +43,14 @@ type GithubToolbarProps = {
 
 /** Repo picker, type switch with counts, search that starts from `is:open` (`/` focuses it) and the quick filters. */
 export const GithubToolbar = forwardRef<InputRef, GithubToolbarProps>(({ allRepos, repos, type, counts, quick, search, onRepos, onType, onQuick, onSearch }, ref) => {
-  const toggle = (key: keyof GhQuick) => () => onQuick(key);
+  const input = useRef<InputRef>(null);
+  useImperativeHandle(ref, () => input.current!, []);
+  const [text, setText] = useState(search);
+  const clear = () => {
+    setText('');
+    if (search) onSearch('');
+    input.current?.focus();
+  };
   return (
     <Bar>
       <RepoSelect
@@ -70,26 +73,21 @@ export const GithubToolbar = forwardRef<InputRef, GithubToolbarProps>(({ allRepo
         ]}
       />
       <SearchBox
-        ref={ref}
-        allowClear
+        ref={input}
         prefix="is:open"
         placeholder="search  ( / )"
-        defaultValue={search}
+        value={text}
+        suffix={text ? <IconButton size={24} type="text" label="Clear search" icon={<span aria-hidden="true">✕</span>} onMouseDown={(e) => e.preventDefault()} onClick={clear} /> : <span />}
         onPressEnter={(e) => onSearch(e.currentTarget.value)}
         onBlur={(e) => { if (e.currentTarget.value !== search) onSearch(e.currentTarget.value); }}
-        onChange={(e) => { if (!e.target.value && search) onSearch(''); }}
+        onChange={(e) => { setText(e.target.value); if (!e.target.value && search) onSearch(''); }}
       />
-      <Quick>
-        {QUICK.map((q) => (
-          <Tag.CheckableTag
-            key={q.key}
-            checked={quick[q.key]}
-            onChange={toggle(q.key)}
-          >
-            {q.label}
-          </Tag.CheckableTag>
-        ))}
-      </Quick>
+      <FilterPills<keyof GhQuick>
+        label="Show"
+        options={QUICK}
+        active={quick}
+        onToggle={onQuick}
+      />
     </Bar>
   );
 });
