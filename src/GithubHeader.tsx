@@ -1,8 +1,8 @@
 import { Button } from 'antd';
 import styled from 'styled-components';
-import { Chip } from './Chip';
+import { Chip } from '@comobytes/agent-crew-ui/Chip';
 import { Avatar } from './GithubBits';
-import { PageHeader } from './PageHeader';
+import { PageHeader } from '@comobytes/agent-crew-ui/PageHeader';
 import { BRAND } from './github.theme';
 import { toAgo, toRateText } from './github.view';
 import type { GhRate, GhStatus } from './github.types';

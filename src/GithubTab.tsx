@@ -7,7 +7,7 @@ import { GithubDetail } from './GithubDetail';
 import { GithubHeader } from './GithubHeader';
 import { GithubRow } from './GithubRow';
 import { GithubToolbar } from './GithubToolbar';
-import { PageHeader } from './PageHeader';
+import { PageHeader } from '@comobytes/agent-crew-ui/PageHeader';
 import { Empty, Failure, Loading, NotSetUp, RepoError } from './GithubStates';
 import { TaskConfirm, type TaskConfirmValue } from './TaskConfirm';
 import { BRAND } from './github.theme';

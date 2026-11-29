@@ -1,9 +1,25 @@
 import styled from 'styled-components';
-import type { MouseEvent } from 'react';
-import { Chip, StatusTag, type Status } from './Chip';
+import type { MouseEvent, ReactNode } from 'react';
+import { Chip, type ChipTone } from '@comobytes/agent-crew-ui/Chip';
 import { BRAND } from './github.theme';
 import { isSummary, type GhPrInfo } from './github.view';
 import type { GhItem, GhReview, GhTaskLink } from './github.types';
+
+export type Status = 'ok' | 'warn' | 'bad' | 'neutral';
+
+const STATUS_TONE: Record<Status, ChipTone> = { ok: 'accent', warn: 'amber', bad: 'red', neutral: 'neutral' };
+
+type StatusTagProps = { status: Status; title?: string; children: ReactNode };
+
+/** A status word: ok is the accent, warn is amber, bad is red, neutral is muted. */
+export const StatusTag = ({ status, title, children }: StatusTagProps) => (
+  <Chip
+    tone={STATUS_TONE[status]}
+    title={title}
+  >
+    {children}
+  </Chip>
+);
 
 const LabelDot = styled.span<{ $color: string }>`
   width: 8px;
