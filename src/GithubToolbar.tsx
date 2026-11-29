@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 import { Input, Segmented, Select, Tag, type InputRef } from 'antd';
 import styled from 'styled-components';
-import type { GhQuick } from './github.view';
+import { toRepoLabel, type GhQuick } from './github.view';
 import type { GhFilterType } from './github.types';
 
 const Bar = styled.div`
@@ -45,11 +45,6 @@ type GithubToolbarProps = {
   onSearch: (q: string) => void;
 };
 
-const repoLabel = (repos: string[], all: string[]) => {
-  const shown = repos.length ? repos : all;
-  return shown.length > 1 ? `${shown[0]} +${shown.length - 1}` : shown[0] ?? '';
-};
-
 /** Repo picker, type switch with counts, search that starts from `is:open` (`/` focuses it) and the quick filters. */
 export const GithubToolbar = forwardRef<InputRef, GithubToolbarProps>(({ allRepos, repos, type, counts, quick, search, onRepos, onType, onQuick, onSearch }, ref) => {
   const toggle = (key: keyof GhQuick) => () => onQuick(key);
@@ -59,8 +54,8 @@ export const GithubToolbar = forwardRef<InputRef, GithubToolbarProps>(({ allRepo
         mode="multiple"
         allowClear
         maxTagCount={0}
-        maxTagPlaceholder={() => repoLabel(repos, allRepos)}
-        placeholder={repoLabel([], allRepos)}
+        maxTagPlaceholder={() => toRepoLabel(repos, allRepos)}
+        placeholder={toRepoLabel([], allRepos)}
         value={repos}
         onChange={(v) => onRepos(v as string[])}
         options={allRepos.map((r) => ({ value: r, label: r }))}

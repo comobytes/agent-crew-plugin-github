@@ -39,6 +39,13 @@ export const toPrimaryTask = (pr: GhPrInfo): { kind: GhTaskKind; label: string; 
   return { kind: 'review', label: 'review this PR', hint: 'reads the diff and writes a report · nothing is posted' };
 };
 
+/** The repo picker's text. No selection means every configured repository, so it says so instead of naming one. */
+export const toRepoLabel = (selected: string[], all: string[]): string => {
+  const shown = selected.length ? selected : all;
+  if (shown.length <= 1) return shown[0] ?? '';
+  return selected.length ? `${shown[0]} +${shown.length - 1}` : `all ${shown.length} repos`;
+};
+
 export const toRateText = (rate: { limit: number; remaining: number } | undefined) =>
   rate ? `api ${rate.remaining.toLocaleString('en-US')}/${rate.limit.toLocaleString('en-US')}` : '';
 
