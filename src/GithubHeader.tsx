@@ -2,6 +2,7 @@ import { Button } from 'antd';
 import styled from 'styled-components';
 import { Chip } from './Chip';
 import { Avatar } from './GithubBits';
+import { PageHeader } from './PageHeader';
 import { BRAND } from './github.theme';
 import { toAgo, toRateText } from './github.view';
 import type { GhRate, GhStatus } from './github.types';
@@ -12,24 +13,6 @@ const Bar = styled.div`
   gap: 12px;
   align-items: center;
   justify-content: space-between;
-`;
-
-const Title = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-`;
-
-const Command = styled.code`
-  color: ${BRAND.muted};
-  font-family: ${BRAND.mono};
-  font-size: 12px;
-`;
-
-const Heading = styled.span`
-  color: ${BRAND.text};
-  font-size: 15px;
-  font-weight: 600;
 `;
 
 const Right = styled.div`
@@ -61,10 +44,11 @@ export const GithubHeader = ({ status, rate, syncedAt, repo, prs, issues, loadin
   const host = status.account?.host ?? 'github.com';
   return (
     <Bar>
-      <Title>
-        <Command>{repo ? `gh list --repo ${repo} --state open` : 'gh search issues --include-prs --state open'}</Command>
-        <Heading>GitHub · issues &amp; pull requests · {prs} PRs · {issues} issues</Heading>
-      </Title>
+      <PageHeader
+        command="agent-crew --plugin --github"
+        title="GitHub"
+        description={`Open pull requests and issues, each one click from a task · ${prs} PRs · ${issues} issues`}
+      />
       <Right>
         {status.account && (
           <Chip>
