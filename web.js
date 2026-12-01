@@ -947,59 +947,85 @@ var Rate = styled7.span`
   font-family: ${BRAND.mono};
   font-size: 12px;
 `;
+var Actions3 = styled7.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+`;
+var AccountRow = styled7.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: stretch;
+  justify-content: flex-end;
+  /* The large chip has the height of a default button; this one is large. */
+  & > span { height: auto; }
+`;
+var SyncRow = styled7.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+`;
 var GithubHeader = ({ status, rate, syncedAt, repo, loading, onRefresh }) => {
   const host = status.account?.host ?? "github.com";
-  return /* @__PURE__ */ jsxs4(
+  return /* @__PURE__ */ jsx4(
     PageHeader,
     {
       command: "agent-crew --plugin --github",
       title: "GitHub",
       description: "Open pull requests and issues, each one click from a task.",
-      children: [
-        status.account && /* @__PURE__ */ jsxs4(Chip, { children: [
+      children: /* @__PURE__ */ jsxs4(Actions3, { children: [
+        /* @__PURE__ */ jsxs4(AccountRow, { children: [
+          status.account && /* @__PURE__ */ jsxs4(Chip, { large: true, children: [
+            /* @__PURE__ */ jsx4(
+              Avatar,
+              {
+                login: status.account.login,
+                url: status.account.avatar
+              }
+            ),
+            status.account.login,
+            " \xB7 ",
+            host
+          ] }),
           /* @__PURE__ */ jsx4(
-            Avatar,
+            Button3,
             {
-              login: status.account.login,
-              url: status.account.avatar
+              size: "large",
+              href: `https://${host}/${repo ?? "issues"}`,
+              target: "_blank",
+              rel: "noreferrer",
+              children: "open in GitHub \u2197"
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxs4(SyncRow, { children: [
+          rate && /* @__PURE__ */ jsx4(
+            Rate,
+            {
+              $low: rate.remaining < rate.limit * 0.1,
+              title: `resets at ${new Date(rate.resetAt).toLocaleTimeString()}`,
+              children: toRateText(rate)
             }
           ),
-          status.account.login,
-          " \xB7 ",
-          host
-        ] }),
-        rate && /* @__PURE__ */ jsx4(
-          Rate,
-          {
-            $low: rate.remaining < rate.limit * 0.1,
-            title: `resets at ${new Date(rate.resetAt).toLocaleTimeString()}`,
-            children: toRateText(rate)
-          }
-        ),
-        syncedAt && /* @__PURE__ */ jsxs4(Rate, { $low: false, children: [
-          "synced ",
-          toAgo(new Date(syncedAt).toISOString())
-        ] }),
-        /* @__PURE__ */ jsx4(
-          Button3,
-          {
-            size: "large",
-            loading,
-            onClick: onRefresh,
-            children: "refresh"
-          }
-        ),
-        /* @__PURE__ */ jsx4(
-          Button3,
-          {
-            size: "large",
-            href: `https://${host}/${repo ?? "issues"}`,
-            target: "_blank",
-            rel: "noreferrer",
-            children: "open in GitHub \u2197"
-          }
-        )
-      ]
+          syncedAt && /* @__PURE__ */ jsxs4(Rate, { $low: false, children: [
+            "synced ",
+            toAgo(new Date(syncedAt).toISOString())
+          ] }),
+          /* @__PURE__ */ jsx4(
+            Button3,
+            {
+              size: "small",
+              loading,
+              onClick: onRefresh,
+              children: "refresh"
+            }
+          )
+        ] })
+      ] })
     }
   );
 };
@@ -1408,7 +1434,8 @@ var Bar2 = styled14.div`
   align-items: center;
 `;
 var RepoSelect = styled14(Select)`
-  min-width: 200px;
+  width: 320px;
+  max-width: 100%;
 `;
 var SearchBox = styled14(Input)`
   flex: 1 1 220px;
@@ -1440,6 +1467,7 @@ var GithubToolbar = forwardRef3(({ allRepos, repos, type, counts, quick, search,
       RepoSelect,
       {
         mode: "multiple",
+        popupMatchSelectWidth: 480,
         allowClear: true,
         maxTagCount: 0,
         maxTagPlaceholder: () => toRepoLabel(repos, allRepos),
@@ -1585,7 +1613,7 @@ var Steps = styled17.ol`
   padding-left: 18px;
   line-height: 1.7;
 `;
-var Actions3 = styled17.div`
+var Actions4 = styled17.div`
   display: flex;
   gap: 8px;
 `;
@@ -1618,7 +1646,7 @@ var NotSetUp = ({ status, onCheck }) => /* @__PURE__ */ jsxs9(Box3, { children: 
       " are optional. Leave both empty to see everything your sign-in can access."
     ] })
   ] }),
-  /* @__PURE__ */ jsx9(Actions3, { children: /* @__PURE__ */ jsx9(
+  /* @__PURE__ */ jsx9(Actions4, { children: /* @__PURE__ */ jsx9(
     Button6,
     {
       type: "primary",
@@ -1644,7 +1672,7 @@ var Empty = ({ repo, filters, url, onClear }) => /* @__PURE__ */ jsx9(
       onClear && /* @__PURE__ */ jsx9(
         Button6,
         {
-          size: "small",
+          size: "large",
           onClick: onClear,
           children: "turn off involves me"
         }
@@ -1652,7 +1680,8 @@ var Empty = ({ repo, filters, url, onClear }) => /* @__PURE__ */ jsx9(
       /* @__PURE__ */ jsx9(
         Button6,
         {
-          size: "small",
+          size: "large",
+          type: "primary",
           href: url,
           target: "_blank",
           rel: "noreferrer",
