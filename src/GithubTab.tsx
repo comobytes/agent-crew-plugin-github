@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Drawer } from 'antd';
 import type { InputRef } from 'antd';
+import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import styled from 'styled-components';
 import type { WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import { GithubDetail } from './GithubDetail';
@@ -336,7 +337,12 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
       )}
       {type !== 'issue' && prRows.length > 0 && (
         <Section>
-          <SectionHead onClick={togglePr}>{prOpen ? '▾' : '▸'} pull requests · {prRows.length}</SectionHead>
+          <SectionHead
+            aria-expanded={prOpen}
+            onClick={togglePr}
+          >
+            {prOpen ? <DownOutlined aria-hidden="true" /> : <RightOutlined aria-hidden="true" />} pull requests · {prRows.length}
+          </SectionHead>
           {prOpen && prRows.map(rowFor)}
           {prOpen && (
             <Foot>
@@ -353,7 +359,12 @@ export const GithubTab = ({ ctx: baseCtx }: GithubTabProps) => {
       )}
       {type !== 'pr' && issueRows.length > 0 && (
         <Section>
-          <SectionHead onClick={toggleIssues}>{issueOpen ? '▾' : '▸'} issues · {issueRows.length}</SectionHead>
+          <SectionHead
+            aria-expanded={issueOpen}
+            onClick={toggleIssues}
+          >
+            {issueOpen ? <DownOutlined aria-hidden="true" /> : <RightOutlined aria-hidden="true" />} issues · {issueRows.length}
+          </SectionHead>
           {issueOpen && shownIssues.map(rowFor)}
           {issueOpen && issueRows.length > shownIssues.length && (
             <Foot><LinkButton onClick={handleMore}>+ show {issueRows.length - shownIssues.length} more</LinkButton></Foot>

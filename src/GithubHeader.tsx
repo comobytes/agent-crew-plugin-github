@@ -88,11 +88,11 @@ export const GithubHeader = ({ status, rate, syncedAt, repo, loading, onRefresh 
           )}
           {syncedAt && <Rate $low={false}>synced {toAgo(new Date(syncedAt).toISOString())}</Rate>}
           <Button
-            size="small"
+            size="large"
             loading={loading}
             onClick={onRefresh}
           >
-            refresh
+            resync
           </Button>
         </SyncRow>
       </Actions>
