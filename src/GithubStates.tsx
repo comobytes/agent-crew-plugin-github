@@ -84,14 +84,15 @@ export const Empty = ({ repo, filters, url, onClear }: EmptyProps) => (
       <ButtonGroup>
         {onClear && (
           <Button
-            size="small"
+            size="large"
             onClick={onClear}
           >
             turn off involves me
           </Button>
         )}
         <Button
-          size="small"
+          size="large"
+          type="primary"
           href={url}
           target="_blank"
           rel="noreferrer"

@@ -14,7 +14,8 @@ const Bar = styled.div`
 `;
 
 const RepoSelect = styled(Select)`
-  min-width: 200px;
+  width: 320px;
+  max-width: 100%;
 `;
 
 const SearchBox = styled(Input)`
@@ -62,6 +63,7 @@ export const GithubToolbar = forwardRef<InputRef, GithubToolbarProps>(({ allRepo
     <Bar>
       <RepoSelect
         mode="multiple"
+        popupMatchSelectWidth={480}
         allowClear
         maxTagCount={0}
         maxTagPlaceholder={() => toRepoLabel(repos, allRepos)}
