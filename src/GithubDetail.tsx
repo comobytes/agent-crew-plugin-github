@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Collapse, Tabs } from 'antd';
+import { RightCircleOutlined } from '@ant-design/icons';
 import styled from 'styled-components';
 import type { WebPluginContext } from '@comobytes/agent-crew-sdk/web';
 import { Chip } from '@comobytes/agent-crew-ui/Chip';
@@ -282,10 +283,11 @@ export const GithubDetail = ({ ctx, itemRef, pr, task, noTasks, onStart, onOpenT
       <Actions>
         <Button
           type="primary"
+          icon={<RightCircleOutlined />}
           disabled={noTasks || linked?.active}
           onClick={handlePrimary}
         >
-          ▶ {primary.label}
+          {primary.label}
         </Button>
         {isPr && (
           <Button

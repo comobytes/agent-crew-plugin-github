@@ -13,6 +13,11 @@ const Bar = styled.div`
   align-items: center;
 `;
 
+/** The quick filters have their own row, like the state selector of the Linear plugin. */
+const QuickRow = styled.div`
+  flex-basis: 100%;
+`;
+
 const RepoSelect = styled(Select)`
   width: 320px;
   max-width: 100%;
@@ -100,12 +105,15 @@ export const GithubToolbar = forwardRef<InputRef, GithubToolbarProps>(({ allRepo
         onBlur={searchOnBlur}
         onChange={changeText}
       />
-      <FilterPills<keyof GhQuick>
-        label="Show"
-        options={QUICK}
-        active={quick}
-        onToggle={onQuick}
-      />
+      <QuickRow>
+        <FilterPills<keyof GhQuick>
+          label="Show"
+          caption="show"
+          options={QUICK}
+          active={quick}
+          onToggle={onQuick}
+        />
+      </QuickRow>
     </Bar>
   );
 });
